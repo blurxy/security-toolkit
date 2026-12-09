@@ -10,6 +10,8 @@
     { "pattern": "blurxy.net/osint", "zone_name": "blurxy.net" },
     { "pattern": "blurxy.net/osint/*", "zone_name": "blurxy.net" },
     { "pattern": "blurxy.net/kev", "zone_name": "blurxy.net" },
-    { "pattern": "blurxy.net/kev/*", "zone_name": "blurxy.net" }
+    { "pattern": "blurxy.net/kev/*", "zone_name": "blurxy.net" },
+    { "pattern": "blurxy.net/toolkit", "zone_name": "blurxy.net" },
+    { "pattern": "blurxy.net/toolkit/*", "zone_name": "blurxy.net" }
   ]
 }

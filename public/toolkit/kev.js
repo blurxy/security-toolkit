@@ -2,7 +2,8 @@
 // Data: CISA's own GitHub mirror (CORS-enabled), falling back to the bundled snapshot. EPSS from FIRST for visible rows only.
 // Every string from a feed is escaped where it enters HTML (esc), vendors travel through attributes URI-encoded,
 // and only well-formed http(s) URLs without credentials become links.
-(() => {
+/* KEV Watch, mounted into #k-root by the toolkit shell on first open. */
+window.mountKev = () => {
   'use strict';
   const MIRROR = 'https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json';
   const SNAPSHOT = 'data/kev-snapshot.json';
@@ -11,7 +12,7 @@
   const MIN_PLAUSIBLE = 1000, STALE_DAYS = 21;   // a "live" catalog smaller or older than this is flagged, not trusted silently
   const AUTO_REFRESH_MS = 300000, FOCUS_REFRESH_MS = 120000;   // stay live: re-fetch every 5 min, and on tab focus if idle >2 min
 
-  const $ = id => document.getElementById(id);
+  const $ = id => document.getElementById('k-' + id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const enc = s => esc(encodeURIComponent(s)), dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
   const store = {
@@ -84,7 +85,8 @@
   }
   const catalog = j => { if (!isPlain(j) || !Array.isArray(j.vulnerabilities)) throw new Error('unexpected format'); return j; };
   function setStatus(kind, html) { const s = $('status'); s.className = 'status' + (kind ? ' ' + kind : ''); s.innerHTML = html; }
-  function setPill(text, cls) { $('srcpill').textContent = text; $('srcpill').className = 'pill' + (cls ? ' ' + cls : ''); }
+  function setPill(text, cls) { $('srcpill').textContent = text; $('srcpill').className = 'pill' + (cls ? ' ' + cls : '');
+    document.dispatchEvent(new CustomEvent('toolkit:kev-status', { detail: { count: DATA.length, src: cls === 'live' ? 'live' : cls === 'snap' ? 'snapshot' : '' } })); }
   let loading = false, lastLoad = 0;
   async function load() {
     if (loading) return; loading = true;
@@ -102,7 +104,7 @@
         try { json = catalog(await getJSON(SNAPSHOT, {}, 10000)); }
         catch {
           setPill('offline'); $('controls').hidden = true; $('listhead').hidden = true; $('list').innerHTML = '';
-          setStatus('err', 'The catalog could not be loaded from the CISA mirror or the bundled snapshot. <button class="tbtn" id="retry">Try again</button> <span>Or read it at cisa.gov.</span>');
+          setStatus('err', 'The catalog could not be loaded from the CISA mirror or the bundled snapshot. <button class="tbtn" id="k-retry">Try again</button> <span>Or read it at cisa.gov.</span>');
           $('retry').addEventListener('click', () => { setStatus('', 'Loading the catalog…'); setPill('loading'); load(); });
           return;
         }
@@ -138,7 +140,7 @@
   function filtered() { const view = VIEWS.find(v => v[0] === state.view) || VIEWS[0]; return DATA.filter(d => view[2](d) && matches(d)).sort(view[3]); }
   function chips() {
     $('views').innerHTML = VIEWS.map(([k, label, f]) => `<button class="chip" data-view="${k}" aria-pressed="${k === state.view}">${esc(label)} <span class="ct">${DATA.filter(d => f(d) && matches(d)).length.toLocaleString()}</span></button>`).join('');
-    $('viewActs').innerHTML = state.view === 'follow' && follows.size ? '<button class="act" id="icsAll">Export upcoming fix-by dates (.ics)</button>' : '';
+    $('viewActs').innerHTML = state.view === 'follow' && follows.size ? '<button class="act" id="k-icsAll">Export upcoming fix-by dates (.ics)</button>' : '';
   }
   const pct = p => { const v = p * 100; if (v > 0 && v < 0.01) return '<0.01%'; return (v < 9.995 ? v.toFixed(2) : v.toFixed(1)) + '%'; };
   function epssText(cve) {
@@ -183,7 +185,7 @@
     $('count').textContent = `${LIST.length.toLocaleString()} ${LIST.length === 1 ? 'entry' : 'entries'} · ${view[1].replace('★ ', '')}${state.vendor ? ' · ' + state.vendor : ''}${state.q ? ` · matching "${state.q}"` : ''}`;
     if (!LIST.length) {
       const hint = state.view === 'follow' && !follows.size ? 'You are not following any vendor yet: use ★ on any row.' : 'No entries match.';
-      $('list').innerHTML = `<li class="empty">${esc(hint)}${filters ? ' <button class="tbtn" id="reset">Clear search and vendor</button>' : ''}</li>`;
+      $('list').innerHTML = `<li class="empty">${esc(hint)}${filters ? ' <button class="tbtn" id="k-reset">Clear search and vendor</button>' : ''}</li>`;
     } else if (appendFrom != null) $('list').insertAdjacentHTML('beforeend', rowsHTML(appendFrom, shown));   // Show more appends; it never rebuilds
     else $('list').innerHTML = rowsHTML(0, shown);
     $('more').hidden = LIST.length <= shown;
@@ -247,9 +249,9 @@
     const facts = `<span class="${u === 'over' ? 'over' : u ? 'due' : ''}">Fix by ${esc(fmt(d.dueDate))} · ${esc(rel(d.daysDue))}</span>`
       + (d.rw ? '<span class="rw">Ransomware: known</span>' : '<span>Ransomware: unknown</span>')
       + (e ? `<span>EPSS ${pct(e[0])} · p${Math.round(e[1] * 100)}</span>` : '');
-    $('dlgBody').innerHTML = `<div class="dlg-top"><span class="cve">${esc(d.cveID)}</span><button class="tbtn" id="dClose">Close</button></div>
+    $('dlgBody').innerHTML = `<div class="dlg-top"><span class="cve">${esc(d.cveID)}</span><button class="tbtn" id="k-dClose">Close</button></div>
       <div class="dlg-body">
-        <h2 id="dTitle" tabindex="-1">${esc(d.vulnerabilityName)}</h2>
+        <h2 id="k-dTitle" tabindex="-1">${esc(d.vulnerabilityName)}</h2>
         <div class="facts">${facts}</div>
         <p>${esc(d.shortDescription)}</p>
         <div><div class="blockh">Required action</div><p>${esc(d.requiredAction)}</p></div>
@@ -267,11 +269,28 @@
       </div>
       <div class="acts">
         <a class="pri" href="https://nvd.nist.gov/vuln/detail/${esc(d.cveID)}" target="_blank" rel="noopener noreferrer">NVD ↗</a>
-        <button id="dFollow" aria-pressed="${fol}">${fol ? '★ Following ' : '☆ Follow '}${esc(d.vendorProject)}</button>
-        <button id="dIcs">Add fix-by date to calendar</button>
+        <button id="k-dFollow" aria-pressed="${fol}">${fol ? '★ Following ' : '☆ Follow '}${esc(d.vendorProject)}</button>
+        <button id="k-dIcs">Add fix-by date to calendar</button>
+        <button id="k-dCase">${caseHas(d.cveID) ? 'View in case notebook' : 'Add to case notebook'}</button>
       </div>`;
     const dlg = $('dlg'); if (!dlg.open) { opener = document.activeElement; dlg.showModal(); } $('dTitle').focus();
     $('live').textContent = `${d.cveID} details opened`;
+  }
+
+  // ---------- case notebook (shared with the OSINT Field Kit through localStorage 'ofk-case') ----------
+  let handoff = false;
+  const caseRef = id => 'cve:' + id;
+  const readCase = () => store.get('ofk-case', null, v => isPlain(v) && Array.isArray(v.steps));
+  const caseHas = id => !!readCase()?.steps.some(s => s.i === caseRef(id));
+  function addToCase(d) {
+    const t = new Date(), p = n => String(n).padStart(2, '0');
+    const kase = readCase() || { no: `CASE-${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}`, title: '', target: '', auth: false, steps: [] };
+    let k = kase.steps.findIndex(s => s.i === caseRef(d.cveID));
+    if (k < 0) {
+      kase.steps.push({ i: caseRef(d.cveID), n: `${d.cveID}: ${d.vulnerabilityName}`, u: `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${encodeURIComponent(d.cveID)}`, l: 'kev', act: false, note: '', at: t.toISOString() });
+      k = kase.steps.length - 1; store.set('ofk-case', kase);
+    }
+    return k;
   }
 
   // ---------- calendar (RFC 5545) ----------
@@ -309,24 +328,27 @@
 
   // ---------- events ----------
   $('viewActs').addEventListener('click', e => {
-    const b = e.target.closest('#icsAll'); if (!b) return;
+    const b = e.target.closest('#k-icsAll'); if (!b) return;
     refreshDays();
     const due = DATA.filter(d => follows.has(d.vendorProject) && d.daysDue >= 0);
     if (due.length) ics(due, 'kev-followed-fix-by-dates.ics');
     else { b.textContent = 'No upcoming fix-by dates for followed vendors'; $('live').textContent = b.textContent; setTimeout(() => { if (b.isConnected) b.textContent = 'Export upcoming fix-by dates (.ics)'; }, 2500); }
   });
+  // Toolkit URLs: #kev/<view>. A legacy #<view> from the old /kev/ page is still understood.
+  const hashView = () => { const h = (location.hash || '').slice(1).toLowerCase(), v = h.startsWith('kev/') ? h.slice(4) : h; return VIEWS.some(x => x[0] === v) ? v : ''; };
+  const kevShown = () => !document.getElementById('k-root').hidden;
   function setView(v, focus) {
     state.view = v; shown = PAGE; store.set('kev-view', v);
-    if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+    if (kevShown() && location.hash !== '#kev/' + v) history.replaceState(null, '', '#kev/' + v);
     render(); if (focus) document.querySelector(`.chip[data-view="${v}"]`)?.focus();
   }
   $('views').addEventListener('click', e => { const b = e.target.closest('.chip[data-view]'); if (b) setView(b.dataset.view, true); });
-  window.addEventListener('hashchange', () => { const h = location.hash.slice(1).toLowerCase(); if (VIEWS.some(v => v[0] === h) && h !== state.view && DATA.length) setView(h); });
+  window.addEventListener('hashchange', () => { const h = hashView(); if (h && h !== state.view && DATA.length) setView(h); });
   let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { state.q = $('q').value.trim(); shown = PAGE; render(); }, 150); });
   $('vendor').addEventListener('change', () => { state.vendor = dec($('vendor').value); shown = PAGE; render(); });
   $('more').addEventListener('click', () => { const from = shown; shown += PAGE; render(from, from); });
   $('list').addEventListener('click', e => {
-    if (e.target.closest('#reset')) { state.q = ''; state.vendor = ''; $('q').value = ''; $('vendor').value = ''; shown = PAGE; render(); $('q').focus(); return; }
+    if (e.target.closest('#k-reset')) { state.q = ''; state.vendor = ''; $('q').value = ''; $('vendor').value = ''; shown = PAGE; render(); $('q').focus(); return; }
     const s = e.target.closest('.star');
     if (s) { e.stopPropagation(); const idx = [...$('list').querySelectorAll('.star')].indexOf(s); toggleFollow(dec(s.dataset.vendor)); render(); ($('list').querySelectorAll('.star')[idx] || $('q')).focus(); return; }
     const o = e.target.closest('.open'); if (o) openDetail(o.dataset.cve);
@@ -336,13 +358,15 @@
   $('dlg').addEventListener('click', e => {
     const dlg = $('dlg');
     if (e.target === dlg) { if (downOnBackdrop) dlg.close(); return; }   // a drag-select that ends on the backdrop does not close it
-    if (e.target.closest('#dClose')) { dlg.close(); return; }
+    if (e.target.closest('#k-dClose')) { dlg.close(); return; }
     const d = BY.get(lastOpen); if (!d) return;
-    if (e.target.closest('#dFollow')) { toggleFollow(d.vendorProject); openDetail(lastOpen); render(); $('dFollow').focus(); }
-    if (e.target.closest('#dIcs')) ics([d], `${d.cveID}-fix-by.ics`);
+    if (e.target.closest('#k-dFollow')) { toggleFollow(d.vendorProject); openDetail(lastOpen); render(); $('dFollow').focus(); }
+    if (e.target.closest('#k-dIcs')) ics([d], `${d.cveID}-fix-by.ics`);
+    if (e.target.closest('#k-dCase')) { const k = addToCase(d); handoff = true; dlg.close(); document.dispatchEvent(new CustomEvent('toolkit:open-case', { detail: { step: k } })); }
   });
   $('dlg').addEventListener('close', () => {
     $('live').textContent = 'Details closed';
+    if (handoff) { handoff = false; opener = null; return; }   // the case notebook takes focus instead
     let back = opener && opener.isConnected ? opener : $('list').querySelector(`.open[data-cve="${CSS.escape(lastOpen || '')}"]`);
     if (!back) back = $('list').querySelector('.open') || document.querySelector(`.chip[data-view="${state.view}"]`);   // the row left the view
     opener = null; back?.focus();
@@ -368,7 +392,7 @@
     clearInterval(refresher); clearInterval(pager); refresher = pager = 0;
     if (on) {
       state.q = ''; state.vendor = ''; $('q').value = ''; $('vendor').value = '';
-      state.view = 'due'; store.set('kev-view', 'due'); history.replaceState(null, '', '#due');
+      state.view = 'due'; store.set('kev-view', 'due'); history.replaceState(null, '', '#kev/due');
       shown = Number.MAX_SAFE_INTEGER; render(); window.scrollTo(0, 0);
       try { await document.documentElement.requestFullscreen?.(); } catch { /* not allowed here: the wall view still works windowed */ }
       if (gen !== kioskGen) return;   // exited while fullscreen was pending
@@ -393,7 +417,7 @@
   setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_MS);   // keep the live catalog current; skip while the tab is hidden (saves data/battery)
 
   // ---------- start ----------
-  const hv = (location.hash || '').slice(1).toLowerCase(), saved = store.get('kev-view', 'due', v => typeof v === 'string');
+  const hv = hashView(), saved = store.get('kev-view', 'due', v => typeof v === 'string');
   state.view = VIEWS.some(v => v[0] === hv) ? hv : (VIEWS.some(v => v[0] === saved) ? saved : 'due');
   load();
-})();
+};

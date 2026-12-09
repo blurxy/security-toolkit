@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Security Toolkit: OSINT Field Kit and KEV Watch · blurxy</title>
+<meta name="description" content="Security Toolkit by blurxy: 2,141 link-checked OSINT tools sorted by what you start from, CISA's Known Exploited Vulnerabilities as a live ops board with EPSS scores, and a case notebook that exports a recon report.">
+<meta name="author" content="blurxy (Rafiul Bari)">
+<link rel="canonical" href="https://blurxy.net/toolkit/">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+<meta property="og:title" content="Security Toolkit: OSINT Field Kit and KEV Watch · blurxy">
+<meta property="og:description" content="Find OSINT tools, track exploited vulnerabilities, and document a case. 2,141 OSINT tools and the CISA KEV catalog in one passive-first workspace.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://blurxy.net/toolkit/">
+<link rel="preload" href="/assets/fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/jetbrains-mono-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/osint-kit.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="/assets/blurxy-v1.css">
+<link rel="stylesheet" href="osint.css">
+<link rel="stylesheet" href="kev.css">
+<style>
+:root{--bg:#08090c;--panel:#0e1217;--raised:#141a21;--line:#26303b;--ink:#e9edf1;--muted:#8893a1;--amber:#f2b705;--pass:#39d98a;--col:1180px;
+  --display:"Archivo","Arial Narrow",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:dark}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display)}
+.tk-bar{position:sticky;top:0;z-index:30}
+.tk-head,.tk-tabs{box-sizing:border-box}
+.tk-bar .blurxy-page-frame{--blurxy-page-width:var(--col);display:flex;align-items:center;gap:12px}
+.tk-bar .blurxy-project-notes{margin-left:auto}
+.tk-head{max-width:var(--col);margin:0 auto;padding:22px 16px 0}
+.tk-head h1{font:800 clamp(30px,4.6vw,48px)/1 var(--display);font-stretch:125%;letter-spacing:-.01em;margin:0}
+.tk-head p{margin:10px 0 0;color:var(--muted);font-size:16px;line-height:1.45;max-width:62ch}
+.tk-tabs{max-width:var(--col);margin:18px auto 0;padding:0 16px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+.tk-tab{display:flex;align-items:baseline;gap:10px;min-height:48px;padding:12px 16px 10px;color:var(--muted);text-decoration:none;
+  font:700 15px/1.2 var(--display);border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;margin-bottom:-1px}
+.tk-tab small{font:500 11px/1.2 var(--mono);letter-spacing:.04em;color:var(--muted)}
+.tk-tab:hover{color:var(--ink)}
+.tk-tab[aria-current="page"]{color:var(--ink);background:var(--panel);border-color:var(--line);box-shadow:inset 0 -3px 0 var(--amber)}
+.tk-tab[aria-current="page"] small{color:var(--ink)}
+.tk-tab:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.tk-tab small .live{color:var(--pass)} .tk-tab small .snap{color:var(--amber)}
+#o-root .tk-coverage{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:0;border:0}
+#o-root .tk-coverage .stats{margin:0}
+#k-root .khead-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+#k-root .kacts{display:flex;align-items:center;gap:10px}
+#k-root .kh{margin:4px 0 0}
+body.kiosk .tk-chrome{display:none}
+#o-root[hidden],#k-root[hidden]{display:none!important}   /* the tools set display:grid on their roots */
+@media (max-width:620px){
+  .tk-head{padding-top:16px}
+  .tk-tabs{gap:4px}
+  .tk-tab{flex:1;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px 9px}
+}
+</style>
+</head>
+<body>
+<header class="site-bar blurxy-page-bar tk-bar tk-chrome">
+  <nav class="blurxy-page-frame" aria-label="Portfolio">
+    <div class="blurxy-trail">
+      <a class="blurxy-wordmark" href="/" aria-label="blurxy home">blurxy</a>
+      <span class="blurxy-location" aria-current="page">Toolkit</span>
+    </div>
+    <a class="blurxy-project-notes" href="/#toolkit">Project notes</a>
+  </nav>
+</header>
+<div class="tk-head tk-chrome">
+  <h1>Security Toolkit</h1>
+  <p>Find OSINT tools, track exploited vulnerabilities, and document a case.</p>
+</div>
+<nav class="tk-tabs tk-chrome" aria-label="Tools">
+  <a class="tk-tab" id="tab-osint" href="#osint">OSINT Field Kit <small>2,141 tools</small></a>
+  <a class="tk-tab" id="tab-kev" href="#kev">KEV Watch <small id="kevCount">CISA catalog</small></a>
+</nav>
+
+<main class="wrap booting" id="o-root" hidden>
+
+
+  <header class="top tk-coverage"><span class="label">Directory coverage</span><div class="stats" id="o-stats"><span><b>2,141</b> tools</span><span><b>1,813</b> answered the link check</span><span><b>115</b> in both lists</span><span><b>17</b> tagged ACTIVE</span></div></header>
+
+  <div class="rule"><strong>Passive first</strong><span>Tools marked <span class="tag act">ACTIVE</span> send traffic to the target itself. PTES: confirm scope and written authorization before you move from passive OSINT to active footprinting. The tag comes from a keyword check, so an untagged tool isn't guaranteed passive: check what a tool does before you point it at a target.</span></div>
+
+  <div class="grid">
+    <section style="display:grid;gap:12px;min-width:0">
+      <div class="controls">
+        <div class="search"><input id="o-q" type="search" placeholder="Search tools, sites or categories (e.g. reverse image, whois, telegram)" aria-label="Search tools" autocomplete="off"></div>
+        <div style="display:grid;gap:6px">
+          <span class="label">What do you have?</span>
+          <div class="lanes" id="o-lanes"></div>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" id="o-fPassive"> Hide tools tagged ACTIVE</label>
+          <label title="Only OSINT Framework entries carry this marker"><input type="checkbox" id="o-fNoAcct"> Hide tools marked Account</label>
+          <label title="Only OSINT Framework entries carry this marker"><input type="checkbox" id="o-fNoInstall"> Hide tools marked Install</label>
+          <label><input type="checkbox" id="o-fLive" checked> Hide links that failed the check</label>
+          <label>Source <select id="o-fSrc" aria-label="Source list"><option value="">Both lists</option><option value="of">OSINT Framework</option><option value="s4a">OSINT4ALL</option><option value="both">In both</option></select></label>
+        </div>
+      </div>
+      <div class="results">
+        <div class="res-head"><span id="o-count"></span><span><span style="color:var(--ok)">●</span> reachable · <span style="color:var(--warn)">●</span> blocked bots or slow · <span style="color:var(--bad)">●</span> failed</span></div>
+        <ul class="list" id="o-list"></ul>
+        <button class="more" id="o-more" hidden>Show more</button>
+      </div>
+    </section>
+
+    <aside class="case" aria-label="Case notebook">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h2 id="o-caseHead">Case notebook</h2><span class="case-no" id="o-caseNo"></span>
+      </div>
+      <div class="field"><label class="label" for="o-cTitle">Case</label><input id="o-cTitle" placeholder="e.g. Lab 6: recon on the class target"></div>
+      <div class="field"><label class="label" for="o-cTarget">Target and scope</label><textarea id="o-cTarget" placeholder="In scope: example-lab.local, 192.168.56.0/24. Out of scope: everything else."></textarea></div>
+      <label class="check"><input type="checkbox" id="o-cAuth"><span>Written authorization and rules of engagement are on file.</span></label>
+      <div style="display:grid;gap:6px">
+        <span class="label" id="o-stepsHead" tabindex="-1">Tools used <span id="o-stepCt"></span></span>
+        <ul class="steps" id="o-steps"></ul>
+        <p class="note" id="o-stepsEmpty">Add tools with “+ Case”. Each gets a note box and a timestamp, so you have a record of what you checked and when.</p>
+      </div>
+      <div class="btns">
+        <button class="btn" id="o-exportBtn">Copy recon report</button>
+        <button class="btn ghost" id="o-clearBtn">New case</button>
+      </div>
+      <div id="o-clearConfirm" class="confirm" hidden><span>Clear this case and its notes?</span><button class="btn danger" id="o-clearYes">Clear</button><button class="btn ghost" id="o-clearNo">Keep</button></div>
+      <textarea class="out" id="o-out" hidden readonly aria-label="Recon report"></textarea>
+      <p class="note">Saved in this browser only. Copy the report to keep it anywhere else.</p>
+    </aside>
+  </div>
+
+  <footer>
+    <span>Merged from <a href="https://osintframework.com" target="_blank" rel="noopener">OSINT Framework</a> (MIT licence, github.com/lockfale/osint-framework) and the <a href="https://start.me/p/L1rEYQ/osint4all" target="_blank" rel="noopener">OSINT4ALL</a> start.me page. Links checked Oct 14, 2026 by an automated fetch from one laptop, so a few marked failed may still open in a browser. Duplicates were merged by exact address. Markers (from OSINT Framework only): Install = runs locally, Account = needs registration, Dork = a search-engine query, Edit URL = put your search term in the address.</span>
+  </footer>
+  <button class="casebar" id="o-caseBar" aria-haspopup="dialog" aria-controls="o-sheet" aria-expanded="false"><span class="label">Case notebook</span><span class="ct" id="o-barCt">Empty</span><span class="go" aria-hidden="true">Open ›</span></button>
+  <dialog id="o-sheet" closedby="any" aria-labelledby="o-caseHead"><div class="sheet-top"><button class="btn ghost" id="o-sheetClose">Close</button></div></dialog>
+
+</main>
+
+<main id="k-root" hidden>
+
+  <div class="head"><div class="khead-row"><div>
+    <div class="kicker">CISA Known Exploited Vulnerabilities</div>
+    <h2 class="kh">What attackers are exploiting right now</h2></div><div class="kacts"><span class="pill" id="k-srcpill">loading</span><button class="tbtn" id="k-kiosk" aria-pressed="false">Wall display</button></div></div>
+  </div>
+  <div class="truth">
+    <div class="lines">
+      <p class="m"><b>Measured</b>CISA (the US cyber agency) has evidence attackers are actually using each entry, and sets a deadline to fix it.</p>
+      <p class="c"><b>Not established</b>Whether you run it. Fix-by dates are a US federal-agency requirement (see BOD 26-04), not a deadline for anyone else.</p>
+    </div>
+    <details><summary>About this catalog: what it can and cannot tell you</summary>
+      <div class="more-c">
+        <ul>
+          <li>CISA has evidence each entry was actively exploited, and lists the action to take.</li>
+          <li>Whether it is known to be used in ransomware campaigns, and whether BOD 26-04 requires forensic triage.</li>
+          <li>EPSS (FIRST): a model's probability that the CVE is exploited in the next 30 days.</li>
+        </ul>
+        <ul>
+          <li>Whether <b>you</b> run an affected version. The catalog names products, not your inventory.</li>
+          <li>Federal remediation deadlines come from BOD 26-04 (June 2026), which replaced BOD 22-01 and ties timelines to exposure and impact. For everyone else, catalog fix-by dates are a priority signal, not a deadline.</li>
+          <li>Ransomware "Unknown" means not known, which is not the same as never. EPSS is a forecast, not observed exploitation.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+  <div class="controls" id="k-controls">
+    <div class="search">
+      <label class="sr" for="k-q">Search</label>
+      <input id="k-q" type="search" placeholder="Search CVE, vendor, product or name" autocomplete="off">
+      <label class="sr" for="k-vendor">Vendor</label>
+      <select id="k-vendor"><option value="">All vendors</option></select>
+    </div>
+    <div class="viewrow"><div class="chips" id="k-views" role="group" aria-label="View"></div><div id="k-viewActs"></div></div>
+  </div>
+  <div class="status" id="k-status" role="status">Loading the catalog…</div>
+  <div class="listhead" id="k-listhead">
+    <span id="k-count" aria-live="polite"></span>
+    <span class="legend"><span><span class="tag rw">ransomware</span></span><span><span class="tag ft">forensic triage</span></span><span>amber edge: due within 14 days</span><span>dashed red edge: past due</span></span>
+  </div>
+  <div>
+    <ul class="list" id="k-list" aria-label="Exploited vulnerabilities"></ul>
+    <button class="more" id="k-more" hidden>Show more</button>
+  </div>
+  <footer>
+    <span>Data: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer" target="_blank">CISA KEV catalog</a> via CISA's <a href="https://github.com/cisagov/kev-data" rel="noopener noreferrer" target="_blank">cisagov/kev-data</a> mirror (refreshed on load), with a bundled snapshot if the mirror is unreachable. Exploit probabilities: <a href="https://www.first.org/epss/" rel="noopener noreferrer" target="_blank">EPSS by FIRST</a>.</span>
+    <span>Follows are stored in this browser only, and this page sets no cookies and runs no analytics. To load, it contacts GitHub (the catalog), Google Fonts (typefaces) and FIRST (EPSS scores for the CVEs on screen, so FIRST can see which CVEs you view). Part of <a href="/">blurxy</a>. Independent project, not affiliated with CISA or FIRST.</span>
+  </footer>
+
+<dialog id="k-dlg" aria-labelledby="k-dTitle"><div class="dlg" id="k-dlgBody"></div></dialog>
+<div class="sr" id="k-live" aria-live="polite"></div>
+</main>
+
+<noscript><p style="padding:40px 16px;max-width:1180px;margin:0 auto">The Security Toolkit needs JavaScript. The CISA catalog itself is at cisa.gov/known-exploited-vulnerabilities-catalog.</p></noscript>
+<script src="osint.js" defer></script>
+<script src="kev.js" defer></script>
+<script defer>
+/* Toolkit shell: owns the tool tabs and the URL. #osint, #kev and #kev/<view>; the old /osint/ and /kev/ pages
+   redirect here with ?tool=, and an old #<view> link from KEV Watch still opens that view. */
+addEventListener('DOMContentLoaded', () => {
+  const KEV_VIEWS = ['due', 'added', 'rw', 'ft', 'follow', 'all'];
+  const TOOLS = {
+    osint: { root: document.getElementById('o-root'), tab: document.getElementById('tab-osint'), mount: () => window.mountOsint() },
+    kev: { root: document.getElementById('k-root'), tab: document.getElementById('tab-kev'), mount: () => window.mountKev() },
+  };
+  const mounted = {};
+  const ensure = t => (mounted[t] ||= Promise.resolve().then(TOOLS[t].mount));
+
+  function current() {
+    const q = new URLSearchParams(location.search).get('tool');
+    let h = (location.hash || '').slice(1).toLowerCase();
+    if (q === 'kev' || q === 'osint') {                       // arrived through an old-URL redirect
+      h = q === 'kev' ? 'kev' + (KEV_VIEWS.includes(h) ? '/' + h : h.startsWith('kev/') ? h.slice(3) : '') : 'osint';
+      history.replaceState(null, '', location.pathname + '#' + h);
+    } else if (KEV_VIEWS.includes(h)) {                       // legacy KEV view link
+      h = 'kev/' + h; history.replaceState(null, '', location.pathname + '#' + h);
+    }
+    return h === 'kev' || h.startsWith('kev/') ? 'kev' : 'osint';
+  }
+  function show(tool) {
+    for (const [name, t] of Object.entries(TOOLS)) {
+      const on = name === tool;
+      t.root.hidden = !on;
+      on ? t.tab.setAttribute('aria-current', 'page') : t.tab.removeAttribute('aria-current');
+    }
+    document.querySelector('.tk-bar .blurxy-project-notes').href = '/#toolkit';
+    document.title = (tool === 'kev' ? 'KEV Watch' : 'OSINT Field Kit') + ' · Security Toolkit · blurxy';
+    return ensure(tool);
+  }
+  addEventListener('hashchange', () => show(current()));
+
+  document.addEventListener('toolkit:kev-status', e => {
+    const { count, src } = e.detail || {}, el = document.getElementById('kevCount');
+    if (!count) { el.textContent = src === '' ? 'Unavailable' : 'Loading…'; return; }
+    el.innerHTML = `${count.toLocaleString()} records · <span class="${src === 'live' ? 'live' : 'snap'}">${src || 'loading'}</span>`;
+  });
+  document.addEventListener('toolkit:open-case', async e => {
+    location.hash = '#osint';                                 // a deliberate move: Back returns to KEV Watch
+    await show('osint');
+    document.dispatchEvent(new CustomEvent('toolkit:case-changed', { detail: e.detail }));
+  });
+
+  show(current()).then(() => {
+    if (location.hash === '' || location.hash === '#') history.replaceState(null, '', location.pathname + '#osint');
+  });
+});
+</script>
+</body>
+</html>

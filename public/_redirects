@@ -1,0 +1,8 @@
+# The OSINT Field Kit and KEV Watch merged into one app at /toolkit/ (2026-12-09). Old addresses land in the
+# matching tool. Temporary (302) on purpose until the new URL has settled. The browser keeps an old #view
+# fragment across the redirect, and the toolkit turns ?tool= plus that fragment into #osint or #kev/<view>.
+/kev/data/kev-snapshot.json  /toolkit/data/kev-snapshot.json  302
+/kev                          /toolkit/?tool=kev                302
+/kev/*                        /toolkit/?tool=kev                302
+/osint                        /toolkit/?tool=osint              302
+/osint/*                      /toolkit/?tool=osint              302
