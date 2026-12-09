@@ -150,6 +150,44 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
   ok('KEV view set during loading wins', await p.evaluate(() => document.querySelector('#k-views [aria-pressed="true"]')?.dataset.view === 'rw'));
   await ctx.close();
 }
+{ // round 2: an edit aimed at a case replaced elsewhere is dropped, not resurrected
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.locator('#o-list li .add').first().click(); await p.fill('#o-cTitle', 'Old case'); await p.dispatchEvent('#o-cTitle', 'input');
+  // another tab starts a new case (a same-tab write fires no storage event, like a pending edit racing the event)
+  await p.evaluate(() => localStorage.setItem('ofk-case', JSON.stringify({ id: 'other-tab', no: 'CASE-NEW', title: '', target: '', auth: false, steps: [] })));
+  await p.fill('#o-steps textarea', 'late note'); await p.dispatchEvent('#o-steps textarea', 'input').catch(() => {});
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')));
+  ok('round 2: a late edit does not resurrect a replaced case', st.id === 'other-tab' && st.steps.length === 0 && st.title === '', JSON.stringify(st).slice(0, 120));
+  await ctx.close();
+}
+{ // round 2: focus follows the step, not its position
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.locator('#o-list li .add').nth(0).click(); await p.locator('#o-list li .add').nth(1).click();
+  const second = await p.locator('#o-steps textarea').nth(1).getAttribute('data-id');
+  await p.locator('#o-steps textarea').nth(1).focus();
+  await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('ofk-case')); c.steps.shift(); localStorage.setItem('ofk-case', JSON.stringify(c)); dispatchEvent(new StorageEvent('storage', { key: 'ofk-case' })); });
+  ok('round 2: focus stays on the same step after another tab removes an earlier one', await p.evaluate(id => document.activeElement?.dataset.id === id, second));
+  await ctx.close();
+}
+{ // round 2: Back during a slow hand-off on a phone does not open the notebook over KEV
+  const { ctx, p } = await page({ width: 390, height: 844 });
+  await ctx.route(/osint-kit\.json/, async r => { await new Promise(x => setTimeout(x, 1500)); r.continue(); });
+  await p.goto(base + '/toolkit/#kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
+  await p.locator('#k-list li button.open').first().click(); await p.click('#k-dCase');
+  await p.waitForTimeout(100); await p.goBack(); await p.waitForTimeout(2500);
+  await p.focus('#k-q');
+  ok('round 2: phone Back during hand-off leaves KEV usable', await p.evaluate(() => !document.getElementById('o-sheet').open && location.hash.startsWith('#kev') && document.activeElement.id === 'k-q'));
+  await ctx.close();
+}
+{ // round 2: only a real true counts as written authorization
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('a')) { localStorage.setItem('ofk-case', JSON.stringify({ no: 'CASE-X', auth: 'false', steps: [] })); sessionStorage.setItem('a', 1); } });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  ok('round 2: auth "false" is not treated as authorized', !(await p.isChecked('#o-cAuth')));
+  await ctx.close();
+}
 { // the page ships a Content-Security-Policy and has no inline scripts
   const html = await (await fetch(base + '/toolkit/')).text();
   ok('CSP present, no inline scripts', /Content-Security-Policy/.test(html) && !/<script>(?!\s*<\/script>)/.test(html) && !/<script(?![^>]*\bsrc=)[^>]*>\s*\S/.test(html));

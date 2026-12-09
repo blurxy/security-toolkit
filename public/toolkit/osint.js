@@ -18,11 +18,12 @@ window.mountOsint = async () => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const steps = (Array.isArray(v.steps) ? v.steps : []).filter(s => s && typeof s === 'object' && (typeof s.i === 'number' || typeof s.i === 'string') && typeof s.n === 'string')
       .map(s => ({ i: s.i, n: s.n, u: str(s.u), l: str(s.l), act: !!s.act, note: str(s.note), at: str(s.at) || new Date(0).toISOString() }));
-    return { no: str(v.no) || caseNo(), title: str(v.title), target: str(v.target), auth: !!v.auth, steps };
+    return { id: str(v.id) || 'legacy-' + str(v.no), no: str(v.no) || caseNo(), title: str(v.title), target: str(v.target), auth: v.auth === true, steps };
   }
   const safeUrl = u => /^https?:\/\//i.test(u) ? u : '#';
-  const removed = new Set();   // steps removed in this tab, so a merge does not bring them back
-  let kase = sanitizeCase(store.get('ofk-case', null)) || { no: caseNo(), title: "", target: "", auth: false, steps: [] };
+  const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const newCase = () => ({ id: uid(), no: caseNo(), title: "", target: "", auth: false, steps: [] });
+  let kase = sanitizeCase(store.get('ofk-case', null)) || newCase();
   let shown = 150;
   DATA.forEach((d, i) => { d.i = i; d.k = (d.n + " " + d.d + " " + d.c.join(" ") + " " + d.s.join(" ")).toLowerCase(); });
 
@@ -89,35 +90,43 @@ window.mountOsint = async () => {
     const b = e.target.closest('.add'); if (!b) return; const i = +b.dataset.i; toggleStep(i); document.querySelector(`#o-list .add[data-i="${i}"]`)?.focus(); });
 
   // case notebook
-  function saveCase() {   // merge steps another tab or KEV Watch added since this tab last read the notebook
+  // Every edit is applied to the LATEST stored notebook (another tab or KEV Watch may have changed it), never to a
+  // stale copy. An edit aimed at a case that was replaced elsewhere is dropped and the current case is shown instead.
+  function mutate(fn, { fresh = false } = {}) {
     const latest = sanitizeCase(store.get('ofk-case', null));
-    if (latest) for (const s of latest.steps) if (!removed.has(s.i) && !kase.steps.some(x => x.i === s.i)) kase.steps.push(s);
-    store.set('ofk-case', kase);
+    if (!fresh && latest && latest.id !== kase.id) { kase = latest; renderCase(); render(); return false; }
+    const next = fresh ? newCase() : (latest || kase);
+    fn(next); kase = next; store.set('ofk-case', kase); return true;
   }
+  const stepId = s => String(s.i);
   function reloadCase() {   // another tab or KEV Watch changed the notebook: show it without losing the note being typed
-    const a = document.activeElement, k = a && a.matches && a.matches('#o-steps textarea') ? a.dataset.k : null, sel = k != null ? [a.selectionStart, a.selectionEnd] : null;
-    kase = sanitizeCase(store.get('ofk-case', null)) || kase; kase.steps.forEach(s => removed.delete(s.i)); renderCase(); render();
-    const t = k != null && document.querySelector(`#o-steps textarea[data-k="${k}"]`); if (t) { t.focus(); t.setSelectionRange(...sel); }
+    const a = document.activeElement, id = a && a.matches && a.matches('#o-steps textarea') ? a.dataset.id : null, sel = id != null ? [a.selectionStart, a.selectionEnd] : null;
+    kase = sanitizeCase(store.get('ofk-case', null)) || kase; renderCase(); render();
+    if (id == null) return;
+    const t = [...document.querySelectorAll('#o-steps textarea')].find(x => x.dataset.id === id);
+    if (t) { t.focus(); t.setSelectionRange(...sel); } else $('stepsHead').focus();   // that step is gone
   }
   addEventListener('storage', e => { if (e.key === 'ofk-case') reloadCase(); });
   function toggleStep(i) {
-    const at = kase.steps.findIndex(s => s.i === i);
-    if (at >= 0) { removed.add(i); kase.steps.splice(at, 1); } else { removed.delete(i); const d = DATA[i]; kase.steps.push({ i, n: d.n, u: d.u, l: d.l[0], act: d.act, note: "", at: new Date().toISOString() }); const bar = $('caseBar'); bar.classList.remove('pulse'); void bar.offsetWidth; bar.classList.add('pulse'); }
-    saveCase(); renderCase(); render();
+    let added = false;
+    mutate(c => { const at = c.steps.findIndex(s => s.i === i);
+      if (at >= 0) c.steps.splice(at, 1); else { const d = DATA[i]; c.steps.push({ i, n: d.n, u: d.u, l: d.l[0], act: d.act, note: "", at: new Date().toISOString() }); added = true; } });
+    if (added) { const bar = $('caseBar'); bar.classList.remove('pulse'); void bar.offsetWidth; bar.classList.add('pulse'); }
+    renderCase(); render();
   }
   function renderCase() {
     $('caseNo').textContent = kase.no; $('cTitle').value = kase.title; $('cTarget').value = kase.target; $('cAuth').checked = kase.auth;
     $('stepCt').textContent = kase.steps.length ? `(${kase.steps.length})` : "";
     $('stepsEmpty').hidden = kase.steps.length > 0;
     $('barCt').textContent = kase.steps.length ? `${kase.steps.length} ${kase.steps.length === 1 ? "tool" : "tools"}` : "Empty";
-    $('steps').innerHTML = kase.steps.map((s, k) => `<li class="step"><div class="step-top"><a href="${esc(safeUrl(s.u))}" target="_blank" rel="noopener noreferrer">${esc(s.n)}</a>${s.act ? '<span class="tag act">ACTIVE</span>' : ''}<button class="rm" data-k="${k}" aria-label="Remove ${esc(s.n)}">Remove</button></div>
+    $('steps').innerHTML = kase.steps.map((s, k) => `<li class="step"><div class="step-top"><a href="${esc(safeUrl(s.u))}" target="_blank" rel="noopener noreferrer">${esc(s.n)}</a>${s.act ? '<span class="tag act">ACTIVE</span>' : ''}<button class="rm" data-k="${k}" data-id="${esc(stepId(s))}" aria-label="Remove ${esc(s.n)}">Remove</button></div>
       <span class="stamp">Added ${new Date(s.at).toLocaleString()} · ${esc(LANE_NAME[s.l] || "")}</span>
-      <textarea data-k="${k}" placeholder="What did you find? Paste the result or a screenshot reference.">${esc(s.note)}</textarea></li>`).join("");
+      <textarea data-k="${k}" data-id="${esc(stepId(s))}" placeholder="What did you find? Paste the result or a screenshot reference.">${esc(s.note)}</textarea></li>`).join("");
   }
-  $('steps').addEventListener('input', e => { const t = e.target.closest('textarea'); if (!t) return; kase.steps[+t.dataset.k].note = t.value; saveCase(); });
-  $('steps').addEventListener('click', e => { const b = e.target.closest('.rm'); if (!b) return; const k = +b.dataset.k; const gone = kase.steps.splice(k, 1)[0]; if (gone) removed.add(gone.i); saveCase(); renderCase(); render(); const rms = document.querySelectorAll('#o-steps .rm'); (rms[Math.min(k, rms.length - 1)] || $('stepsHead')).focus(); });
-  [['cTitle', 'title'], ['cTarget', 'target']].forEach(([id, key]) => $(id).addEventListener('input', () => { kase[key] = $(id).value; saveCase(); }));
-  $('cAuth').addEventListener('change', () => { kase.auth = $('cAuth').checked; saveCase(); });
+  $('steps').addEventListener('input', e => { const t = e.target.closest('textarea'); if (!t) return; const id = t.dataset.id; mutate(c => { const st = c.steps.find(x => stepId(x) === id); if (st) st.note = t.value; }); });
+  $('steps').addEventListener('click', e => { const b = e.target.closest('.rm'); if (!b) return; const k = +b.dataset.k, id = b.dataset.id; mutate(c => { c.steps = c.steps.filter(x => stepId(x) !== id); }); renderCase(); render(); const rms = document.querySelectorAll('#o-steps .rm'); (rms[Math.min(k, rms.length - 1)] || $('stepsHead')).focus(); });
+  [['cTitle', 'title'], ['cTarget', 'target']].forEach(([id, key]) => $(id).addEventListener('input', () => { const v = $(id).value; mutate(c => { c[key] = v; }); }));
+  $('cAuth').addEventListener('change', () => { const v = $('cAuth').checked; mutate(c => { c.auth = v; }); });
 
   function report() {
     const lines = [`# Reconnaissance report: ${kase.title || "(untitled case)"}`, ``, `- Case: ${kase.no}`, `- Prepared: ${new Date().toLocaleString()}`,
@@ -140,7 +149,7 @@ window.mountOsint = async () => {
   });
   $('clearBtn').addEventListener('click', () => { $('clearConfirm').hidden = false; $('clearNo').focus(); });
   $('clearNo').addEventListener('click', () => { $('clearConfirm').hidden = true; $('clearBtn').focus(); });
-  $('clearYes').addEventListener('click', e => { (sanitizeCase(store.get('ofk-case', null))?.steps || []).concat(kase.steps).forEach(s => removed.add(s.i)); kase = { no: caseNo(), title: "", target: "", auth: false, steps: [] }; saveCase(); $('clearConfirm').hidden = true; $('out').hidden = true; renderCase(); render(); if (e.detail === 0) $('cTitle').focus(); });
+  $('clearYes').addEventListener('click', e => { mutate(() => {}, { fresh: true }); $('clearConfirm').hidden = true; $('out').hidden = true; renderCase(); render(); if (e.detail === 0) $('cTitle').focus(); });
 
   // Phone bottom sheet: the same <aside> moves into a modal <dialog> while open, so its inputs and listeners come with it.
   const sheet = $('sheet'), bar = $('caseBar'), aside = document.querySelector('aside.case'), grid = document.querySelector('.grid');
@@ -157,7 +166,7 @@ window.mountOsint = async () => {
   document.addEventListener('toolkit:case-changed', e => {
     reloadCase();
     const k = e.detail && e.detail.step, ta = k != null && document.querySelector(`#o-steps textarea[data-k="${k}"]`);
-    if (ta) { if (matchMedia('(max-width: 980px)').matches && !sheet.open) $('caseBar').click(); ta.scrollIntoView({ block: 'center' }); ta.focus(); }
+    if (ta && !document.getElementById('o-root').hidden) { if (matchMedia('(max-width: 980px)').matches && !sheet.open) $('caseBar').click(); ta.scrollIntoView({ block: 'center' }); ta.focus(); }
   });
 
   renderCase(); render();

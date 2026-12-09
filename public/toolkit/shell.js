@@ -56,6 +56,7 @@ addEventListener('DOMContentLoaded', () => {
   document.addEventListener('toolkit:open-case', async e => {
     location.hash = '#osint';                                 // a deliberate move: Back returns to KEV Watch
     await show('osint');
+    if (current() !== 'osint' || TOOLS.osint.root.hidden) return;   // the visitor navigated away while the directory loaded
     document.dispatchEvent(new CustomEvent('toolkit:case-changed', { detail: e.detail }));
   });
 

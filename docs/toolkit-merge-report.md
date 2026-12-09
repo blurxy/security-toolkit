@@ -1,7 +1,7 @@
 # Toolkit merge: evidence (2026-12-09)
 
 Design: Astra (GPT-6.2, high) wrote the spec (tabs, URL scheme, header, one cross-tool action, phone layout).
-Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **41/41 passed** (29 base checks plus 12 regressions from the review below).
+Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **45/45 passed** (29 base checks plus 16 regressions from the two review rounds below).
 
 | Check | Result |
 |---|---|
@@ -50,3 +50,12 @@ Screenshots: docs/screens/toolkit-{osint,kev}-{desk,phone}.png.
 | MEDIUM | A failed directory load stuck until reload | failed mounts are forgotten; Retry button | failed load: Retry |
 | MEDIUM | A view change during the first catalog load was ignored | the view is recorded and applied when data arrives | view set during loading wins |
 | LOW | Project notes pointed at `/#toolkit` before the board had that card | the board change (blurxy/blurxy.net) ships the `toolkit` card and maps `#osint`/`#kev` to it | board QA deep links |
+
+## Round 2: NO-GO (3 HIGH, 1 MEDIUM), fixed
+
+| Finding | Fix | Test |
+|---|---|---|
+| A pending edit in one tab could undo "New case" from another | every notebook write is a mutation applied to the latest stored case; each case has a unique `id`, and edits aimed at a replaced case are dropped | a late edit does not resurrect a replaced case |
+| Focus followed the step's position after another tab removed a step | focus and selection are restored by step id; the heading takes focus if the step is gone | focus stays on the same step |
+| Phone: Back during a slow hand-off opened the notebook over KEV | the shell re-checks the route after mounting; OSINT opens the sheet only while visible | phone Back during hand-off |
+| `auth: "false"` read as authorized | only `true` counts | auth "false" |

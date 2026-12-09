@@ -287,7 +287,7 @@ window.mountKev = () => {
   const caseHas = id => !!readCase()?.steps.some(s => s.i === caseRef(id));
   function addToCase(d) {
     const t = new Date(), p = n => String(n).padStart(2, '0');
-    const kase = readCase() || { no: `CASE-${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}`, title: '', target: '', auth: false, steps: [] };
+    const kase = readCase() || { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), no: `CASE-${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}`, title: '', target: '', auth: false, steps: [] };
     let k = kase.steps.findIndex(s => s.i === caseRef(d.cveID));
     if (k < 0) {
       kase.steps.push({ i: caseRef(d.cveID), n: `${d.cveID}: ${d.vulnerabilityName}`, u: `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${encodeURIComponent(d.cveID)}`, l: 'kev', act: false, note: '', at: t.toISOString() });
