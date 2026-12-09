@@ -1,6 +1,7 @@
 /* OSINT Field Kit, mounted into #o-root by the toolkit shell on first open. */
 window.mountOsint = async () => {
-  const DATA = await (await fetch('data/osint-kit.json')).json();
+  const res = await fetch('data/osint-kit.json'); if (!res.ok) throw new Error('tool directory: HTTP ' + res.status);
+  const DATA = await res.json();
   const LANES = [["username","Username"],["email","Email"],["phone","Phone"],["person","Person & records"],["company","Company & money"],["domain","Domain, IP & infra"],["media","Images & media"],["place","Places & vehicles"],["social","Social platforms"],["crypto","Crypto"],["threat","Threats & leaks"],["search","Search & archives"],["opsec","OpSec & casework"]];
   const LANE_NAME = Object.fromEntries(LANES);
   LANE_NAME.kev = "Known exploited vulnerabilities";   // CVE references added from KEV Watch
@@ -10,7 +11,18 @@ window.mountOsint = async () => {
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
   let state = store.get('ofk-filters', { lane: "", passive: false, noAcct: false, noInstall: false, live: true, src: "" });
-  let kase = store.get('ofk-case', null) || { no: caseNo(), title: "", target: "", auth: false, steps: [] };
+  // The notebook is shared with KEV Watch (and other open tabs) through localStorage, so read it defensively:
+  // keep every well-formed step, drop the rest, and never let one bad value stop the page.
+  const str = v => typeof v === 'string' ? v : '';
+  function sanitizeCase(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const steps = (Array.isArray(v.steps) ? v.steps : []).filter(s => s && typeof s === 'object' && (typeof s.i === 'number' || typeof s.i === 'string') && typeof s.n === 'string')
+      .map(s => ({ i: s.i, n: s.n, u: str(s.u), l: str(s.l), act: !!s.act, note: str(s.note), at: str(s.at) || new Date(0).toISOString() }));
+    return { no: str(v.no) || caseNo(), title: str(v.title), target: str(v.target), auth: !!v.auth, steps };
+  }
+  const safeUrl = u => /^https?:\/\//i.test(u) ? u : '#';
+  const removed = new Set();   // steps removed in this tab, so a merge does not bring them back
+  let kase = sanitizeCase(store.get('ofk-case', null)) || { no: caseNo(), title: "", target: "", auth: false, steps: [] };
   let shown = 150;
   DATA.forEach((d, i) => { d.i = i; d.k = (d.n + " " + d.d + " " + d.c.join(" ") + " " + d.s.join(" ")).toLowerCase(); });
 
@@ -77,10 +89,20 @@ window.mountOsint = async () => {
     const b = e.target.closest('.add'); if (!b) return; const i = +b.dataset.i; toggleStep(i); document.querySelector(`#o-list .add[data-i="${i}"]`)?.focus(); });
 
   // case notebook
-  function saveCase() { store.set('ofk-case', kase); }
+  function saveCase() {   // merge steps another tab or KEV Watch added since this tab last read the notebook
+    const latest = sanitizeCase(store.get('ofk-case', null));
+    if (latest) for (const s of latest.steps) if (!removed.has(s.i) && !kase.steps.some(x => x.i === s.i)) kase.steps.push(s);
+    store.set('ofk-case', kase);
+  }
+  function reloadCase() {   // another tab or KEV Watch changed the notebook: show it without losing the note being typed
+    const a = document.activeElement, k = a && a.matches && a.matches('#o-steps textarea') ? a.dataset.k : null, sel = k != null ? [a.selectionStart, a.selectionEnd] : null;
+    kase = sanitizeCase(store.get('ofk-case', null)) || kase; kase.steps.forEach(s => removed.delete(s.i)); renderCase(); render();
+    const t = k != null && document.querySelector(`#o-steps textarea[data-k="${k}"]`); if (t) { t.focus(); t.setSelectionRange(...sel); }
+  }
+  addEventListener('storage', e => { if (e.key === 'ofk-case') reloadCase(); });
   function toggleStep(i) {
     const at = kase.steps.findIndex(s => s.i === i);
-    if (at >= 0) kase.steps.splice(at, 1); else { const d = DATA[i]; kase.steps.push({ i, n: d.n, u: d.u, l: d.l[0], act: d.act, note: "", at: new Date().toISOString() }); const bar = $('caseBar'); bar.classList.remove('pulse'); void bar.offsetWidth; bar.classList.add('pulse'); }
+    if (at >= 0) { removed.add(i); kase.steps.splice(at, 1); } else { removed.delete(i); const d = DATA[i]; kase.steps.push({ i, n: d.n, u: d.u, l: d.l[0], act: d.act, note: "", at: new Date().toISOString() }); const bar = $('caseBar'); bar.classList.remove('pulse'); void bar.offsetWidth; bar.classList.add('pulse'); }
     saveCase(); renderCase(); render();
   }
   function renderCase() {
@@ -88,12 +110,12 @@ window.mountOsint = async () => {
     $('stepCt').textContent = kase.steps.length ? `(${kase.steps.length})` : "";
     $('stepsEmpty').hidden = kase.steps.length > 0;
     $('barCt').textContent = kase.steps.length ? `${kase.steps.length} ${kase.steps.length === 1 ? "tool" : "tools"}` : "Empty";
-    $('steps').innerHTML = kase.steps.map((s, k) => `<li class="step"><div class="step-top"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.n)}</a>${s.act ? '<span class="tag act">ACTIVE</span>' : ''}<button class="rm" data-k="${k}" aria-label="Remove ${esc(s.n)}">Remove</button></div>
+    $('steps').innerHTML = kase.steps.map((s, k) => `<li class="step"><div class="step-top"><a href="${esc(safeUrl(s.u))}" target="_blank" rel="noopener noreferrer">${esc(s.n)}</a>${s.act ? '<span class="tag act">ACTIVE</span>' : ''}<button class="rm" data-k="${k}" aria-label="Remove ${esc(s.n)}">Remove</button></div>
       <span class="stamp">Added ${new Date(s.at).toLocaleString()} · ${esc(LANE_NAME[s.l] || "")}</span>
       <textarea data-k="${k}" placeholder="What did you find? Paste the result or a screenshot reference.">${esc(s.note)}</textarea></li>`).join("");
   }
   $('steps').addEventListener('input', e => { const t = e.target.closest('textarea'); if (!t) return; kase.steps[+t.dataset.k].note = t.value; saveCase(); });
-  $('steps').addEventListener('click', e => { const b = e.target.closest('.rm'); if (!b) return; const k = +b.dataset.k; kase.steps.splice(k, 1); saveCase(); renderCase(); render(); const rms = document.querySelectorAll('#o-steps .rm'); (rms[Math.min(k, rms.length - 1)] || $('stepsHead')).focus(); });
+  $('steps').addEventListener('click', e => { const b = e.target.closest('.rm'); if (!b) return; const k = +b.dataset.k; const gone = kase.steps.splice(k, 1)[0]; if (gone) removed.add(gone.i); saveCase(); renderCase(); render(); const rms = document.querySelectorAll('#o-steps .rm'); (rms[Math.min(k, rms.length - 1)] || $('stepsHead')).focus(); });
   [['cTitle', 'title'], ['cTarget', 'target']].forEach(([id, key]) => $(id).addEventListener('input', () => { kase[key] = $(id).value; saveCase(); }));
   $('cAuth').addEventListener('change', () => { kase.auth = $('cAuth').checked; saveCase(); });
 
@@ -118,7 +140,7 @@ window.mountOsint = async () => {
   });
   $('clearBtn').addEventListener('click', () => { $('clearConfirm').hidden = false; $('clearNo').focus(); });
   $('clearNo').addEventListener('click', () => { $('clearConfirm').hidden = true; $('clearBtn').focus(); });
-  $('clearYes').addEventListener('click', e => { kase = { no: caseNo(), title: "", target: "", auth: false, steps: [] }; saveCase(); $('clearConfirm').hidden = true; $('out').hidden = true; renderCase(); render(); if (e.detail === 0) $('cTitle').focus(); });
+  $('clearYes').addEventListener('click', e => { (sanitizeCase(store.get('ofk-case', null))?.steps || []).concat(kase.steps).forEach(s => removed.add(s.i)); kase = { no: caseNo(), title: "", target: "", auth: false, steps: [] }; saveCase(); $('clearConfirm').hidden = true; $('out').hidden = true; renderCase(); render(); if (e.detail === 0) $('cTitle').focus(); });
 
   // Phone bottom sheet: the same <aside> moves into a modal <dialog> while open, so its inputs and listeners come with it.
   const sheet = $('sheet'), bar = $('caseBar'), aside = document.querySelector('aside.case'), grid = document.querySelector('.grid');
@@ -133,7 +155,7 @@ window.mountOsint = async () => {
 
   // A CVE added from KEV Watch writes ofk-case directly; reload it here and focus that entry's notes.
   document.addEventListener('toolkit:case-changed', e => {
-    kase = store.get('ofk-case', null) || kase; renderCase(); render();
+    reloadCase();
     const k = e.detail && e.detail.step, ta = k != null && document.querySelector(`#o-steps textarea[data-k="${k}"]`);
     if (ta) { if (matchMedia('(max-width: 980px)').matches && !sheet.open) $('caseBar').click(); ta.scrollIntoView({ block: 'center' }); ta.focus(); }
   });

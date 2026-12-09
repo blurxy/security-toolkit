@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.first.org; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Security Toolkit: OSINT Field Kit and KEV Watch · blurxy</title>
 <meta name="description" content="Security Toolkit by blurxy: 2,141 link-checked OSINT tools sorted by what you start from, CISA's Known Exploited Vulnerabilities as a live ops board with EPSS scores, and a case notebook that exports a recon report.">
@@ -45,7 +46,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display)}
 #k-root .kacts{display:flex;align-items:center;gap:10px}
 #k-root .kh{margin:4px 0 0}
 body.kiosk .tk-chrome{display:none}
-#o-root[hidden],#k-root[hidden]{display:none!important}   /* the tools set display:grid on their roots */
+#o-root[hidden],#k-root[hidden]{display:none!important}
+.tk-fail{list-style:none;padding:18px 16px;border:1px solid var(--line);color:var(--ink)}
+.tk-retry{margin-left:8px;min-height:44px;padding:0 14px;background:var(--raised);color:var(--ink);border:1px solid var(--amber);border-radius:3px;font:600 13px var(--mono);cursor:pointer}   /* the tools set display:grid on their roots */
 @media (max-width:620px){
   .tk-head{padding-top:16px}
   .tk-tabs{gap:4px}
@@ -188,56 +191,6 @@ body.kiosk .tk-chrome{display:none}
 <noscript><p style="padding:40px 16px;max-width:1180px;margin:0 auto">The Security Toolkit needs JavaScript. The CISA catalog itself is at cisa.gov/known-exploited-vulnerabilities-catalog.</p></noscript>
 <script src="osint.js" defer></script>
 <script src="kev.js" defer></script>
-<script defer>
-/* Toolkit shell: owns the tool tabs and the URL. #osint, #kev and #kev/<view>; the old /osint/ and /kev/ pages
-   redirect here with ?tool=, and an old #<view> link from KEV Watch still opens that view. */
-addEventListener('DOMContentLoaded', () => {
-  const KEV_VIEWS = ['due', 'added', 'rw', 'ft', 'follow', 'all'];
-  const TOOLS = {
-    osint: { root: document.getElementById('o-root'), tab: document.getElementById('tab-osint'), mount: () => window.mountOsint() },
-    kev: { root: document.getElementById('k-root'), tab: document.getElementById('tab-kev'), mount: () => window.mountKev() },
-  };
-  const mounted = {};
-  const ensure = t => (mounted[t] ||= Promise.resolve().then(TOOLS[t].mount));
-
-  function current() {
-    const q = new URLSearchParams(location.search).get('tool');
-    let h = (location.hash || '').slice(1).toLowerCase();
-    if (q === 'kev' || q === 'osint') {                       // arrived through an old-URL redirect
-      h = q === 'kev' ? 'kev' + (KEV_VIEWS.includes(h) ? '/' + h : h.startsWith('kev/') ? h.slice(3) : '') : 'osint';
-      history.replaceState(null, '', location.pathname + '#' + h);
-    } else if (KEV_VIEWS.includes(h)) {                       // legacy KEV view link
-      h = 'kev/' + h; history.replaceState(null, '', location.pathname + '#' + h);
-    }
-    return h === 'kev' || h.startsWith('kev/') ? 'kev' : 'osint';
-  }
-  function show(tool) {
-    for (const [name, t] of Object.entries(TOOLS)) {
-      const on = name === tool;
-      t.root.hidden = !on;
-      on ? t.tab.setAttribute('aria-current', 'page') : t.tab.removeAttribute('aria-current');
-    }
-    document.querySelector('.tk-bar .blurxy-project-notes').href = '/#toolkit';
-    document.title = (tool === 'kev' ? 'KEV Watch' : 'OSINT Field Kit') + ' · Security Toolkit · blurxy';
-    return ensure(tool);
-  }
-  addEventListener('hashchange', () => show(current()));
-
-  document.addEventListener('toolkit:kev-status', e => {
-    const { count, src } = e.detail || {}, el = document.getElementById('kevCount');
-    if (!count) { el.textContent = src === '' ? 'Unavailable' : 'Loading…'; return; }
-    el.innerHTML = `${count.toLocaleString()} records · <span class="${src === 'live' ? 'live' : 'snap'}">${src || 'loading'}</span>`;
-  });
-  document.addEventListener('toolkit:open-case', async e => {
-    location.hash = '#osint';                                 // a deliberate move: Back returns to KEV Watch
-    await show('osint');
-    document.dispatchEvent(new CustomEvent('toolkit:case-changed', { detail: e.detail }));
-  });
-
-  show(current()).then(() => {
-    if (location.hash === '' || location.hash === '#') history.replaceState(null, '', location.pathname + '#osint');
-  });
-});
-</script>
+<script src="shell.js" defer></script>
 </body>
 </html>

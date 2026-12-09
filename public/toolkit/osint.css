@@ -1,4 +1,4 @@
-/* Scoped from /home/rafiulbari/.claude/jobs/ceaed50f/tmp/tk/osint-orig.html under #o-root. */
+/* Scoped from public/osint/index.html under #o-root. */
 #o-root{--bg:#08090c; --grid:#11161c; --grid-major:#1a212a; --panel:#0e1217; --raised:#141a21; --line:#26303b; --ink:#e9edf1; --muted:#8893a1; --dim:#78838f; --amber:#f2b705; --pass:#39d98a; --trace:#3a4654; --fault:#ff5a47; --edge:#5b6775; --col:1180px; --display:"Archivo","Arial Narrow",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace; color-scheme:dark;}
 #o-root :focus-visible{outline:2px solid var(--amber); outline-offset:2px;}
 #o-root input, #o-root select, #o-root textarea{accent-color:var(--amber);}
@@ -100,11 +100,11 @@
 #o-root .rule{flex-direction: column; gap: 4px;}
 }
 #o-root .casebar{display: none;}
-#o-root #sheet{position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 85svh; overflow: auto; overscroll-behavior: contain;
+#o-root #o-sheet{position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 85svh; overflow: auto; overscroll-behavior: contain;
   border: 0; border-top: 4px solid var(--accent); border-radius: 3px; padding: 0 0 env(safe-area-inset-bottom, 0px); background: var(--panel); color: var(--ink);}
-#o-root #sheet::backdrop{background: rgb(0 0 0 / .5);}
+#o-root #o-sheet::backdrop{background: rgb(0 0 0 / .5);}
 #o-root .sheet-top{position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; padding: 8px 10px 0; background: var(--panel);}
-#o-root #sheet aside.case{position: static; max-height: none; border: 0; border-radius: 3px; padding-top: 4px;}
+#o-root #o-sheet aside.case{position: static; max-height: none; border: 0; border-radius: 3px; padding-top: 4px;}
 @media (max-width: 980px){
 #o-root .grid > aside.case{display: none;}
 #o-root{padding-bottom: calc(48px + 56px + env(safe-area-inset-bottom, 0px));}
@@ -116,14 +116,14 @@
 #o-root .casebar .go{font-weight: 600; font-size: 14px;}
 }
 @media (prefers-reduced-motion: no-preference){
-#o-root #sheet{transition: translate .22s ease-out, overlay .22s allow-discrete, display .22s allow-discrete;}
-#o-root #sheet:not([open]){translate: 0 100%;}
+#o-root #o-sheet{transition: translate .22s ease-out, overlay .22s allow-discrete, display .22s allow-discrete;}
+#o-root #o-sheet:not([open]){translate: 0 100%;}
 @starting-style{
-#o-root #sheet[open]{translate: 0 100%;}
+#o-root #o-sheet[open]{translate: 0 100%;}
 }
-#o-root #sheet::backdrop{transition: background-color .22s, overlay .22s allow-discrete, display .22s allow-discrete;}
+#o-root #o-sheet::backdrop{transition: background-color .22s, overlay .22s allow-discrete, display .22s allow-discrete;}
 @starting-style{
-#o-root #sheet[open]::backdrop{background: rgb(0 0 0 / 0);}
+#o-root #o-sheet[open]::backdrop{background: rgb(0 0 0 / 0);}
 }
 #o-root .casebar.pulse .ct{animation: pulse .5s ease-out;}
 @keyframes pulse{ 0% { color: var(--accent); transform: scale(1.12); } 100% { transform: none; } }
@@ -146,7 +146,7 @@
 #o-root .search input, #o-root .field input, #o-root .field textarea, #o-root .step textarea, #o-root .toggles select{border-color:var(--edge);}
 #o-root input::placeholder, #o-root textarea::placeholder{color:var(--muted); opacity:1;}
 #o-root .rule{border-left-width:3px;}
-#o-root #sheet{border-top-width:3px;}
+#o-root #o-sheet{border-top-width:3px;}
 @media(max-width:980px){
 #o-root aside.case{max-height:none;}
 }

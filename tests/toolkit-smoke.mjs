@@ -79,6 +79,81 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
   ok('KEV snapshot fallback', /snap/i.test(await p.textContent('#k-srcpill')), await p.textContent('#k-srcpill'));
   await ctx.close();
 }
+
+// ---- regressions from the cross-lab review (2026-12-09) ----
+{ // two tabs: a stale OSINT tab must not delete a CVE another tab added
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.locator('#o-list li .add').first().click();
+  const p2 = await ctx.newPage(); await p2.goto(base + '/toolkit/#kev'); await p2.waitForSelector('#k-list li', { timeout: 20000 });
+  await p2.locator('#k-list li button.open').first().click(); await p2.click('#k-dCase'); await p2.waitForTimeout(500);
+  await p.bringToFront(); await p.fill('#o-cTitle', 'Renamed in tab A'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(300);
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')));
+  ok('two tabs: rename keeps the CVE added elsewhere', st.title === 'Renamed in tab A' && st.steps.length === 2 && st.steps.some(x => String(x.i).startsWith('cve:')), JSON.stringify(st.steps.map(x => x.i)));
+  ok('two tabs: tab A shows the CVE', (await p.textContent('#o-steps')).includes('CVE-'));
+  await ctx.close();
+}
+{ // Back while a KEV dialog is open leaves OSINT usable
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.click('#tab-kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
+  await p.locator('#k-list li button.open').first().click(); await p.waitForSelector('#k-dlg[open]');
+  await p.goBack(); await p.waitForTimeout(400);
+  await p.focus('#o-q');
+  ok('Back with a KEV dialog open: dialog closed, OSINT search focusable', await p.evaluate(() => !document.getElementById('k-dlg').open && document.activeElement.id === 'o-q' && location.hash === '#osint'));
+  await ctx.close();
+}
+{ // a malformed notebook breaks neither tool
+  const { ctx, p, errs } = await page({ width: 1280, height: 800 });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('bad')) { localStorage.setItem('ofk-case', JSON.stringify({ steps: [null, 5, { i: 1 }, { i: 'x', n: 'kept', u: 'javascript:alert(1)' }] })); sessionStorage.setItem('bad', 1); } });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li', { timeout: 15000 });
+  const href = await p.getAttribute('#o-steps a', 'href');
+  ok('malformed case: OSINT loads, keeps the valid step, neutralises a javascript: link', (await p.textContent('#o-steps')).includes('kept') && href === '#', href);
+  await p.click('#tab-kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
+  await p.locator('#k-list li button.open').first().click();
+  ok('malformed case: KEV dialog still opens', !!(await p.waitForSelector('#k-dCase', { timeout: 5000 }).catch(() => null)));
+  ok('malformed case: no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
+  await ctx.close();
+}
+{ // storage full: the CVE is not silently lost
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await ctx.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'ofk-case') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+  await p.goto(base + '/toolkit/#kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
+  await p.locator('#k-list li button.open').first().click(); await p.click('#k-dCase'); await p.waitForTimeout(300);
+  ok('storage full: dialog stays open with an error', await p.evaluate(() => document.getElementById('k-dlg').open && /Could not save/.test(document.getElementById('k-dCase').textContent)));
+  await ctx.close();
+}
+{ // phone: wall display hidden as before, notebook sheet reaches the bottom
+  const { ctx, p } = await page({ width: 390, height: 844 });
+  await p.goto(base + '/toolkit/#kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
+  ok('phone: Wall display hidden', await p.evaluate(() => getComputedStyle(document.getElementById('k-kiosk')).display === 'none'));
+  await p.click('#tab-osint'); await p.waitForSelector('#o-list li'); await p.click('#o-caseBar'); await p.waitForTimeout(500);
+  const gap = await p.evaluate(() => innerHeight - document.getElementById('o-sheet').getBoundingClientRect().bottom);
+  ok('phone: notebook sheet sits on the bottom edge', Math.abs(gap) <= 2, 'gap ' + gap);
+  if (shots) await p.screenshot({ path: `${shots}/toolkit-osint-phone-sheet.png` });
+  await ctx.close();
+}
+{ // a failed directory load can be retried
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  let fail = true; await ctx.route(/osint-kit\.json/, r => fail ? r.abort() : r.continue());
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('.tk-retry', { timeout: 10000 });
+  fail = false; await p.click('.tk-retry'); await p.waitForSelector('#o-list li.row, #o-list li:not(.tk-fail)', { timeout: 10000 });
+  ok('failed load: Retry brings the directory back', await p.$$eval('#o-list li', l => l.length) > 20);
+  await ctx.close();
+}
+{ // the KEV view follows the URL even if it changes before the catalog arrives
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await ctx.route(/raw\.githubusercontent\.com/, async r => { await new Promise(x => setTimeout(x, 1500)); r.continue(); });
+  await p.goto(base + '/toolkit/#kev/all'); await p.waitForTimeout(200);
+  await p.evaluate(() => { location.hash = '#kev/rw'; });
+  await p.waitForSelector('#k-list li', { timeout: 20000 }); await p.waitForTimeout(300);
+  ok('KEV view set during loading wins', await p.evaluate(() => document.querySelector('#k-views [aria-pressed="true"]')?.dataset.view === 'rw'));
+  await ctx.close();
+}
+{ // the page ships a Content-Security-Policy and has no inline scripts
+  const html = await (await fetch(base + '/toolkit/')).text();
+  ok('CSP present, no inline scripts', /Content-Security-Policy/.test(html) && !/<script>(?!\s*<\/script>)/.test(html) && !/<script(?![^>]*\bsrc=)[^>]*>\s*\S/.test(html));
+}
 await b.close();
 const failed = results.filter(r => !r.pass).length;
 console.log(`\n${results.length - failed}/${results.length} passed`); process.exit(failed ? 1 : 0);

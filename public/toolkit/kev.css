@@ -62,7 +62,7 @@
 #k-root .chip[aria-pressed="true"] .ct{color: inherit; opacity: .75;}
 #k-root .act{margin-left: auto; border: 1px dashed var(--edge); background: transparent; border-radius: 3px; padding: 5px 10px; cursor: pointer; font: 500 12px var(--mono); color: var(--body);}
 #k-root .listhead{display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; font: 500 12.5px var(--mono); color: var(--muted);}
-#k-root #count{overflow-wrap: anywhere; min-width: 0;}
+#k-root #k-count{overflow-wrap: anywhere; min-width: 0;}
 #k-root ul.list:empty{min-height: 50vh;}
 #k-root .legend{display: flex; flex-wrap: wrap; gap: 4px 12px;}
 #k-root .legend span{white-space: nowrap; display: inline-flex; gap: 6px; align-items: center;}
@@ -141,7 +141,7 @@
 }
 #k-root footer{font-size: 13px; color: var(--muted); display: grid; gap: 6px;}
 @media (max-width: 620px){
-#k-root #kiosk{display: none;}
+#k-root #k-kiosk{display: none;}
 #k-root .legend{display: none;}
 #k-root .status .rel, #k-root .status .src{display: none;}
 #k-root .head{gap: 6px;}

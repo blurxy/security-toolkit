@@ -1,7 +1,7 @@
 # Toolkit merge: evidence (2026-12-09)
 
 Design: Astra (GPT-6.2, high) wrote the spec (tabs, URL scheme, header, one cross-tool action, phone layout).
-Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **29/29 passed**.
+Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **41/41 passed** (29 base checks plus 12 regressions from the review below).
 
 | Check | Result |
 |---|---|
@@ -36,3 +36,17 @@ Not provable locally: bare `/osint?x` and `/kev?x` in production go through the 
 | new /toolkit/#osint | 98 KB (KEV's code loads too; its catalog loads only when KEV opens) |
 
 Screenshots: docs/screens/toolkit-{osint,kev}-{desk,phone}.png.
+
+## Cross-lab review (Astra, GPT-6.2 high) round 1: NO-GO, all findings fixed
+
+| Severity | Finding | Fix | Test |
+|---|---|---|---|
+| HIGH | A stale OSINT tab overwrote a CVE another tab added | merge-before-write by step id, `storage` event reload, removals tracked | two tabs: rename keeps the CVE |
+| HIGH | Back with the KEV dialog or wall display open left OSINT unusable | the shell closes a hidden tool's dialog and exits wall display | Back with a KEV dialog open |
+| HIGH | A malformed `ofk-case` broke both tools | both tools validate steps on read and keep valid ones | malformed case (3 checks) |
+| MEDIUM | Storage full silently lost the CVE | write checked; dialog stays open with an error | storage full |
+| MEDIUM | KEV's Content-Security-Policy was dropped; notebook links took any scheme | router moved to `shell.js`, KEV's CSP restored for the page; http(s)-only links | CSP present, no inline scripts; javascript: link neutralised |
+| MEDIUM | Phone CSS still targeted `#sheet` and `#kiosk` | CSS id selectors prefixed by the scoper | phone: sheet on bottom edge, Wall display hidden |
+| MEDIUM | A failed directory load stuck until reload | failed mounts are forgotten; Retry button | failed load: Retry |
+| MEDIUM | A view change during the first catalog load was ignored | the view is recorded and applied when data arrives | view set during loading wins |
+| LOW | Project notes pointed at `/#toolkit` before the board had that card | the board change (blurxy/blurxy.net) ships the `toolkit` card and maps `#osint`/`#kev` to it | board QA deep links |
