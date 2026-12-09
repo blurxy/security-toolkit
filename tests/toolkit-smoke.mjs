@@ -5,6 +5,9 @@ const { chromium } = await import(process.env.PW_CORE || 'playwright-core');
 const base = process.argv[2] || 'http://127.0.0.1:8787', shots = process.argv[3];
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome-stable' });
 const results = []; const ok = (name, pass, info = '') => { results.push({ name, pass: !!pass, info }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? '  ' + info : ''}`); };
+// On blurxy.net, Cloudflare injects its bot-check inline script and the Web Analytics beacon into every HTML response.
+// The page's CSP blocks both on purpose (no analytics), so those CSP reports are expected; anything else is an error.
+const ZONE_INJECTED = /Executing inline script violates the following Content Security Policy|static\.cloudflareinsights\.com/;
 const SEED = {
   'ofk-case': { no: 'CASE-20261101-0900', title: 'Seeded lab case', target: 'example-lab.local', auth: true, steps: [{ i: 0, n: 'Seeded tool', u: 'https://example.com/', l: 'username', act: false, note: 'seeded note', at: '2026-11-01T09:00:00.000Z' }] },
   'ofk-filters': { lane: 'domain', passive: true, noAcct: false, noInstall: false, live: true, src: '' },
@@ -18,7 +21,7 @@ async function page(vp, { seed = false, blockGithub = false } = {}) {
   await ctx.route(u => !u.hostname.endsWith('blurxy.net') && (u.pathname.startsWith('/assets/') || u.pathname === '/favicon.png'),
     async r => { try { r.fulfill({ response: await r.fetch({ url: 'https://blurxy.net' + new URL(r.request().url()).pathname }) }); } catch { r.fulfill({ status: 404, body: '' }); } });
   const p = await ctx.newPage(); const errs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_FAILED|404/.test(m.text())) errs.push(m.text()); });
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_FAILED|404/.test(m.text()) && !ZONE_INJECTED.test(m.text())) errs.push(m.text()); });
   return { ctx, p, errs };
 }
 const idle = p => p.waitForLoadState('networkidle').catch(() => {});
@@ -218,7 +221,7 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
   await ctx.close();
 }
 { // the page ships a Content-Security-Policy and has no inline scripts
-  const html = await (await fetch(base + '/toolkit/')).text();
+  const html = (await (await fetch(base + '/toolkit/')).text()).replace(/<script[^>]*>[^<]*cdn-cgi\/challenge-platform[\s\S]*?<\/script>/g, '').replace(/<script[^>]*cloudflareinsights[^>]*><\/script>/g, '');   // zone injections
   ok('CSP present, no inline scripts', /Content-Security-Policy/.test(html) && !/<script>(?!\s*<\/script>)/.test(html) && !/<script(?![^>]*\bsrc=)[^>]*>\s*\S/.test(html));
 }
 await b.close();
