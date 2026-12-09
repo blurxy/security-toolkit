@@ -1,7 +1,7 @@
 # Toolkit merge: evidence (2026-12-09)
 
 Design: Astra (GPT-6.2, high) wrote the spec (tabs, URL scheme, header, one cross-tool action, phone layout).
-Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **45/45 passed** (29 base checks plus 16 regressions from the two review rounds below).
+Build: blurxy-site session. Checked under `wrangler dev` with `tests/toolkit-smoke.mjs`: **48/48 passed** (29 base checks plus 19 regressions from the three review rounds below).
 
 | Check | Result |
 |---|---|
@@ -59,3 +59,12 @@ Screenshots: docs/screens/toolkit-{osint,kev}-{desk,phone}.png.
 | Focus followed the step's position after another tab removed a step | focus and selection are restored by step id; the heading takes focus if the step is gone | focus stays on the same step |
 | Phone: Back during a slow hand-off opened the notebook over KEV | the shell re-checks the route after mounting; OSINT opens the sheet only while visible | phone Back during hand-off |
 | `auth: "false"` read as authorized | only `true` counts | auth "false" |
+
+## Round 3: NO-GO (3 HIGH, 1 MEDIUM), fixed
+
+| Finding | Fix | Test |
+|---|---|---|
+| Two tabs writing in the same instant could still restore a replaced case | all notebook writes (OSINT and KEV) run under one browser-wide Web Lock (`navigator.locks`, name `ofk-case`) covering read, identity check and write | design; covered by the identity tests |
+| An open "New case" prompt could wipe a case another tab created | the prompt remembers the case it was opened for and is refused if that changed | stale New case prompt keeps the other tab's case |
+| Focus could carry into a different case containing the same tool | focus is restored only when case id and step id both match; KEV's hand-off passes both | focus leaves the note when the case is replaced |
+| Full storage silently dropped edits | the draft stays as this tab's base and a "Not saved" status shows | storage full keeps the draft |

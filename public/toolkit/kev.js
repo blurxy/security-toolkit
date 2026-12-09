@@ -285,16 +285,20 @@ window.mountKev = () => {
     return { ...v, steps: (Array.isArray(v.steps) ? v.steps : []).filter(s => isPlain(s) && (typeof s.i === 'number' || typeof s.i === 'string') && typeof s.n === 'string') };
   };
   const caseHas = id => !!readCase()?.steps.some(s => s.i === caseRef(id));
-  function addToCase(d) {
+  function addToCase(d) {   // same browser-wide lock as the OSINT notebook, so concurrent writers cannot interleave
+    const run = () => addToCaseNow(d);
+    return navigator.locks && navigator.locks.request ? navigator.locks.request('ofk-case', run) : Promise.resolve().then(run);
+  }
+  function addToCaseNow(d) {
     const t = new Date(), p = n => String(n).padStart(2, '0');
     const kase = readCase() || { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), no: `CASE-${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}`, title: '', target: '', auth: false, steps: [] };
     let k = kase.steps.findIndex(s => s.i === caseRef(d.cveID));
     if (k < 0) {
       kase.steps.push({ i: caseRef(d.cveID), n: `${d.cveID}: ${d.vulnerabilityName}`, u: `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${encodeURIComponent(d.cveID)}`, l: 'kev', act: false, note: '', at: t.toISOString() });
       k = kase.steps.length - 1;
-      try { localStorage.setItem('ofk-case', JSON.stringify(kase)); } catch { return -1; }   // storage full or blocked: say so, keep the dialog
+      try { localStorage.setItem('ofk-case', JSON.stringify(kase)); } catch { return null; }   // storage full or blocked: say so, keep the dialog
     }
-    return k;
+    return { caseId: kase.id || 'legacy-' + (kase.no || ''), stepId: caseRef(d.cveID) };
   }
 
   // ---------- calendar (RFC 5545) ----------
@@ -366,9 +370,10 @@ window.mountKev = () => {
     const d = BY.get(lastOpen); if (!d) return;
     if (e.target.closest('#k-dFollow')) { toggleFollow(d.vendorProject); openDetail(lastOpen); render(); $('dFollow').focus(); }
     if (e.target.closest('#k-dIcs')) ics([d], `${d.cveID}-fix-by.ics`);
-    if (e.target.closest('#k-dCase')) { const k = addToCase(d);
-      if (k < 0) { const b = $('dCase'); b.textContent = 'Could not save: browser storage is full or blocked'; b.setAttribute('aria-live', 'polite'); return; }
-      handoff = true; dlg.close(); document.dispatchEvent(new CustomEvent('toolkit:open-case', { detail: { step: k } })); }
+    if (e.target.closest('#k-dCase')) addToCase(d).then(ref => {
+      if (!ref) { const b = $('dCase'); b.textContent = 'Could not save: browser storage is full or blocked'; b.setAttribute('aria-live', 'polite'); return; }
+      handoff = true; dlg.close(); document.dispatchEvent(new CustomEvent('toolkit:open-case', { detail: ref }));
+    });
   });
   $('dlg').addEventListener('close', () => {
     $('live').textContent = 'Details closed';

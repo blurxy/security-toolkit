@@ -47,7 +47,7 @@ for (const [label, vp] of [['desk', { width: 1280, height: 800 }], ['phone', { w
   ok('seed: case title shown', (await p.inputValue('#o-cTitle')) === 'Seeded lab case');
   ok('seed: case step shown', (await p.textContent('#o-steps')).includes('Seeded tool'));
   ok('seed: OSINT filters restored', await p.evaluate(() => document.getElementById('o-fPassive').checked && !!document.querySelector('#o-lanes .chip[data-lane="domain"][aria-pressed="true"]')));
-  await p.fill('#o-cTitle', 'Edited title'); await p.dispatchEvent('#o-cTitle', 'input');
+  await p.fill('#o-cTitle', 'Edited title'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(200);
   ok('seed: edit written to ofk-case', await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')).title === 'Edited title'));
   await p.click('#tab-kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
   ok('seed: KEV restores saved view (follow)', await p.evaluate(() => location.hash.startsWith('#kev') && !!document.querySelector('#k-views [aria-pressed="true"]')?.textContent.includes('Following')));
@@ -84,7 +84,7 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
 { // two tabs: a stale OSINT tab must not delete a CVE another tab added
   const { ctx, p } = await page({ width: 1280, height: 800 });
   await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
-  await p.locator('#o-list li .add').first().click();
+  await p.locator('#o-list li .add').first().click(); await p.waitForTimeout(200);
   const p2 = await ctx.newPage(); await p2.goto(base + '/toolkit/#kev'); await p2.waitForSelector('#k-list li', { timeout: 20000 });
   await p2.locator('#k-list li button.open').first().click(); await p2.click('#k-dCase'); await p2.waitForTimeout(500);
   await p.bringToFront(); await p.fill('#o-cTitle', 'Renamed in tab A'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(300);
@@ -153,10 +153,10 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
 { // round 2: an edit aimed at a case replaced elsewhere is dropped, not resurrected
   const { ctx, p } = await page({ width: 1280, height: 800 });
   await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
-  await p.locator('#o-list li .add').first().click(); await p.fill('#o-cTitle', 'Old case'); await p.dispatchEvent('#o-cTitle', 'input');
+  await p.locator('#o-list li .add').first().click(); await p.waitForTimeout(200); await p.fill('#o-cTitle', 'Old case'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(200);
   // another tab starts a new case (a same-tab write fires no storage event, like a pending edit racing the event)
   await p.evaluate(() => localStorage.setItem('ofk-case', JSON.stringify({ id: 'other-tab', no: 'CASE-NEW', title: '', target: '', auth: false, steps: [] })));
-  await p.fill('#o-steps textarea', 'late note'); await p.dispatchEvent('#o-steps textarea', 'input').catch(() => {});
+  await p.fill('#o-steps textarea', 'late note'); await p.dispatchEvent('#o-steps textarea', 'input').catch(() => {}); await p.waitForTimeout(300);
   const st = await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')));
   ok('round 2: a late edit does not resurrect a replaced case', st.id === 'other-tab' && st.steps.length === 0 && st.title === '', JSON.stringify(st).slice(0, 120));
   await ctx.close();
@@ -164,7 +164,7 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
 { // round 2: focus follows the step, not its position
   const { ctx, p } = await page({ width: 1280, height: 800 });
   await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
-  await p.locator('#o-list li .add').nth(0).click(); await p.locator('#o-list li .add').nth(1).click();
+  await p.locator('#o-list li .add').nth(0).click(); await p.waitForTimeout(200); await p.locator('#o-list li .add').nth(1).click(); await p.waitForTimeout(200);
   const second = await p.locator('#o-steps textarea').nth(1).getAttribute('data-id');
   await p.locator('#o-steps textarea').nth(1).focus();
   await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('ofk-case')); c.steps.shift(); localStorage.setItem('ofk-case', JSON.stringify(c)); dispatchEvent(new StorageEvent('storage', { key: 'ofk-case' })); });
@@ -186,6 +186,35 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('a')) { localStorage.setItem('ofk-case', JSON.stringify({ no: 'CASE-X', auth: 'false', steps: [] })); sessionStorage.setItem('a', 1); } });
   await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
   ok('round 2: auth "false" is not treated as authorized', !(await p.isChecked('#o-cAuth')));
+  await ctx.close();
+}
+{ // round 3: an open "New case" prompt cannot wipe a case another tab created meanwhile
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.locator('#o-list li .add').first().click(); await p.waitForTimeout(200);
+  await p.click('#o-clearBtn');
+  await p.evaluate(() => { localStorage.setItem('ofk-case', JSON.stringify({ id: 'case-b', no: 'CASE-B', title: 'B', target: '', auth: false, steps: [] })); dispatchEvent(new StorageEvent('storage', { key: 'ofk-case' })); });
+  await p.click('#o-clearYes'); await p.waitForTimeout(300);
+  ok('round 3: stale New case prompt keeps the other tab\'s case', await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')).id === 'case-b'));
+  await ctx.close();
+}
+{ // round 3: typing never carries into a different case that has the same tool
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.locator('#o-list li .add').first().click(); await p.waitForTimeout(200);
+  await p.locator('#o-steps textarea').first().focus();
+  await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('ofk-case')); c.id = 'case-c'; c.title = 'C'; localStorage.setItem('ofk-case', JSON.stringify(c)); dispatchEvent(new StorageEvent('storage', { key: 'ofk-case' })); });
+  ok('round 3: focus leaves the note when the case is replaced', await p.evaluate(() => document.activeElement?.id === 'o-stepsHead'));
+  await ctx.close();
+}
+{ // round 3: a full store keeps the draft and says it is not saved
+  const { ctx, p } = await page({ width: 1280, height: 800 });
+  await p.goto(base + '/toolkit/#osint'); await p.waitForSelector('#o-list li');
+  await p.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'ofk-case') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+  await p.fill('#o-cTitle', 'Unsaved title'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(200);
+  await p.fill('#o-cTarget', 'scope'); await p.dispatchEvent('#o-cTarget', 'input'); await p.waitForTimeout(200);
+  const r = await p.evaluate(() => ({ title: document.getElementById('o-cTitle').value, status: document.querySelector('#o-root [role="status"].note')?.textContent || '' }));
+  ok('round 3: storage full keeps the draft and shows Not saved', r.title === 'Unsaved title' && /Not saved/.test(r.status), JSON.stringify(r));
   await ctx.close();
 }
 { // the page ships a Content-Security-Policy and has no inline scripts
