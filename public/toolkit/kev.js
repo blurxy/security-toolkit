@@ -84,9 +84,17 @@ window.mountKev = () => {
     finally { clearTimeout(t); }
   }
   const catalog = j => { if (!isPlain(j) || !Array.isArray(j.vulnerabilities)) throw new Error('unexpected format'); return j; };
-  function setStatus(kind, html) { const s = $('status'); s.className = 'status' + (kind ? ' ' + kind : ''); s.innerHTML = html; }
-  function setPill(text, cls) { $('srcpill').textContent = text; $('srcpill').className = 'pill' + (cls ? ' ' + cls : '');
-    document.dispatchEvent(new CustomEvent('toolkit:kev-status', { detail: { count: DATA.length, src: cls === 'live' ? 'live' : cls === 'snap' ? 'snapshot' : '' } })); }
+  function setStatus(kind, html = '') {
+    const status = $('status');
+    status.className = 'status' + (kind ? ' ' + kind : '');
+    status.innerHTML = html;
+    status.hidden = !html;
+  }
+  function setPill(text, cls) {
+    $('srcpill').textContent = text;
+    $('srcpill').className = 'pill' + (cls ? ' ' + cls : '');
+    document.dispatchEvent(new CustomEvent('toolkit:kev-status', { detail: { count: DATA.length, text } }));
+  }
   let loading = false, lastLoad = 0;
   async function load() {
     if (loading) return; loading = true;
@@ -96,8 +104,9 @@ window.mountKev = () => {
       catch (e) {
         why = reason(e);
         if (DATA.length && META.src === 'live') {   // a failed refresh never replaces good live data with an older snapshot
-          const s = $('status'); s.querySelector('.refail')?.remove();
-          s.insertAdjacentHTML('beforeend', `<span class="refail">refresh at ${esc(new Date().toLocaleTimeString(undefined, { timeStyle: 'short' }))} failed (${esc(why)}); still showing the earlier live copy</span>`);
+          const time = new Date().toLocaleTimeString(undefined, { timeStyle: 'short' });
+          setPill('Refresh failed', 'snap');
+          setStatus('warn', `Showing the last successful download. The attempt at ${esc(time)} returned: ${esc(why)}.`);
           return;
         }
         src = 'snapshot';
@@ -105,7 +114,7 @@ window.mountKev = () => {
         catch {
           setPill('offline'); $('controls').hidden = true; $('listhead').hidden = true; $('list').innerHTML = '';
           setStatus('err', 'The catalog could not be loaded from the CISA mirror or the bundled snapshot. <button class="tbtn" id="k-retry">Try again</button> <span>Or read it at cisa.gov.</span>');
-          $('retry').addEventListener('click', () => { setStatus('', 'Loading the catalog…'); setPill('loading'); load(); });
+          $('retry').addEventListener('click', () => { setStatus(''); setPill('loading'); load(); });
           return;
         }
       }
@@ -113,17 +122,17 @@ window.mountKev = () => {
       for (const v of json.vulnerabilities) { const d = normalize(v); if (d && !seen.has(d.cveID)) { seen.add(d.cveID); rows.push(d); } }
       DATA = rows; daysFor = ''; refreshDays();
       BY = new Map(DATA.map(d => [d.cveID, d]));
-      META = { version: String(json.catalogVersion || '?').slice(0, 40), released: String(json.dateReleased || ''), src, why, dropped: json.vulnerabilities.length - DATA.length };
+      META = { version: String(json.catalogVersion || '?').slice(0, 40), released: String(json.dateReleased || ''), src };
       const rd = META.released ? new Date(META.released) : null, ok = rd && !isNaN(rd);
       const when = ok ? rd.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
       const ageDays = ok ? Math.floor((Date.now() - rd) / 86400000) : null;
       const doubt = src === 'live' && (DATA.length < MIN_PLAUSIBLE || ageDays === null || ageDays > STALE_DAYS);
-      setPill(src === 'live' ? (doubt ? 'live?' : 'live') : 'snapshot', src === 'live' && !doubt ? 'live' : 'snap');
-      const base = `<span>Catalog ${esc(META.version)}</span>${when ? `<span class="rel">released ${esc(when)}</span>` : ''}<span>${DATA.length.toLocaleString()} entries</span>`
-        + (META.dropped ? `<span>${META.dropped.toLocaleString()} malformed or duplicate entries skipped</span>` : '');
-      if (src === 'snapshot') setStatus('warn', `${base}<span>The live CISA mirror could not be used (${esc(why)}), so this is the bundled snapshot: newer entries may be missing.</span>`);
-      else if (doubt) setStatus('warn', `${base}<span>This live copy looks ${DATA.length < MIN_PLAUSIBLE ? 'incomplete' : 'out of date'}; check cisa.gov before relying on it.</span>`);
-      else setStatus('', `${base}<span class="src">loaded live from CISA's mirror</span>`);
+      const dropped = json.vulnerabilities.length - DATA.length;
+      $('release').textContent = `Catalog ${META.version}${when ? ` · released ${when}` : ''}${dropped ? ` · ${dropped.toLocaleString()} malformed or duplicate entries skipped` : ''}`;
+      setPill(src === 'snapshot' ? 'Snapshot' : doubt ? 'Live?' : 'Live', src === 'live' && !doubt ? 'live' : 'snap');
+      if (src === 'snapshot') setStatus('warn', `CISA’s mirror was unavailable (${esc(why)}). Newer entries may be missing.`);
+      else if (doubt) setStatus('warn', `The catalog looks ${DATA.length < MIN_PLAUSIBLE ? 'incomplete' : 'out of date'}. Check cisa.gov before relying on it.`);
+      else setStatus('');
       $('controls').hidden = false; $('listhead').hidden = false;
       buildVendors(); render();
     } finally { loading = false; lastLoad = Date.now(); }
@@ -138,8 +147,13 @@ window.mountKev = () => {
   // ---------- list ----------
   const matches = d => { const words = state.q.toLowerCase().split(/\s+/).filter(Boolean); return (!state.vendor || d.vendorProject === state.vendor) && words.every(w => d.k.includes(w)); };
   function filtered() { const view = VIEWS.find(v => v[0] === state.view) || VIEWS[0]; return DATA.filter(d => view[2](d) && matches(d)).sort(view[3]); }
-  function chips() {
-    $('views').innerHTML = VIEWS.map(([k, label, f]) => `<button class="chip" data-view="${k}" aria-pressed="${k === state.view}">${esc(label)} <span class="ct">${DATA.filter(d => f(d) && matches(d)).length.toLocaleString()}</span></button>`).join('');
+  function chips(filters) {
+    $('views').innerHTML = VIEWS.map(([key, label, filter]) => {
+      const selected = key === state.view;
+      const showCount = !selected && (key !== 'all' || filters);
+      const count = showCount ? DATA.filter(d => filter(d) && matches(d)).length.toLocaleString() : '';
+      return `<button class="chip" data-view="${key}" aria-pressed="${selected}">${esc(label)}${count ? ` <span class="ct">${count}</span>` : ''}</button>`;
+    }).join('');
     $('viewActs').innerHTML = state.view === 'follow' && follows.size ? '<button class="act" id="k-icsAll">Export upcoming fix-by dates (.ics)</button>' : '';
   }
   const pct = p => { const v = p * 100; if (v > 0 && v < 0.01) return '<0.01%'; return (v < 9.995 ? v.toFixed(2) : v.toFixed(1)) + '%'; };
@@ -179,10 +193,12 @@ window.mountKev = () => {
     return html;
   }
   function render(focusFrom, appendFrom) {
-    refreshDays(); chips();
-    const view = VIEWS.find(v => v[0] === state.view), filters = state.q || state.vendor;
+    refreshDays();
+    const filters = state.q || state.vendor;
+    chips(filters);
     if (appendFrom == null) LIST = filtered();
-    $('count').textContent = `${LIST.length.toLocaleString()} ${LIST.length === 1 ? 'entry' : 'entries'} · ${view[1].replace('★ ', '')}${state.vendor ? ' · ' + state.vendor : ''}${state.q ? ` · matching "${state.q}"` : ''}`;
+    $('count').textContent = state.view === 'all' && !filters ? 'Showing full catalog'
+      : `${LIST.length.toLocaleString()} ${LIST.length === 1 ? 'entry' : 'entries'}${state.vendor ? ' · ' + state.vendor : ''}${state.q ? ` · matching “${state.q}”` : ''}`;
     if (!LIST.length) {
       const hint = state.view === 'follow' && !follows.size ? 'You are not following any vendor yet: use ★ on any row.' : 'No entries match.';
       $('list').innerHTML = `<li class="empty">${esc(hint)}${filters ? ' <button class="tbtn" id="k-reset">Clear search and vendor</button>' : ''}</li>`;
@@ -400,6 +416,9 @@ window.mountKev = () => {
   async function setKiosk(on) {
     const gen = ++kioskGen;
     document.body.classList.toggle('kiosk', on); $('kiosk').setAttribute('aria-pressed', String(on)); $('kiosk').textContent = on ? 'Exit' : 'Wall display';
+    $('wallTitle').hidden = !on;
+    if (on) $('wallTitle').after($('release'));
+    else $('aboutCopy').prepend($('release'));
     clearInterval(refresher); clearInterval(pager); refresher = pager = 0;
     if (on) {
       state.q = ''; state.vendor = ''; $('q').value = ''; $('vendor').value = '';

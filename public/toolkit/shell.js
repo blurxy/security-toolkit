@@ -49,9 +49,8 @@ addEventListener('DOMContentLoaded', () => {
   addEventListener('hashchange', () => show(current()));
 
   document.addEventListener('toolkit:kev-status', e => {
-    const { count, src } = e.detail || {}, el = $('kevCount');
-    if (!count) { el.textContent = src === '' ? 'Unavailable' : 'Loading…'; return; }
-    el.innerHTML = `${count.toLocaleString()} records · <span class="${src === 'live' ? 'live' : 'snap'}">${src || 'loading'}</span>`;
+    const { count, text } = e.detail;
+    $('kevCount').textContent = text === 'loading' ? 'Loading…' : text === 'offline' ? 'Unavailable' : count.toLocaleString() + ' records';
   });
   document.addEventListener('toolkit:open-case', async e => {
     location.hash = '#osint';                                 // a deliberate move: Back returns to KEV Watch

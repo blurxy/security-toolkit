@@ -13,8 +13,8 @@ const SEED = {
   'ofk-filters': { lane: 'domain', passive: true, noAcct: false, noInstall: false, live: true, src: '' },
   'kev-follows': ['Microsoft'], 'kev-view': 'follow',
 };
-async function page(vp, { seed = false, blockGithub = false } = {}) {
-  const ctx = await b.newContext({ viewport: vp, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' });
+async function page(vp, { seed = false, blockGithub = false, touch = false } = {}) {
+  const ctx = await b.newContext({ viewport: vp, hasTouch: touch, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' });
   if (seed) await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, SEED);
   if (blockGithub) await ctx.route(/raw\.githubusercontent\.com/, r => r.abort());
   // Hub assets (/assets/*, /favicon.png) are served by the blurxy.net hub, not this Worker: fetch the live copies.
@@ -49,7 +49,7 @@ for (const [label, vp] of [['desk', { width: 1280, height: 800 }], ['phone', { w
   await p.goto(base + '/toolkit/'); await idle(p); await p.waitForSelector('#o-list li');
   ok('seed: case title shown', (await p.inputValue('#o-cTitle')) === 'Seeded lab case');
   ok('seed: case step shown', (await p.textContent('#o-steps')).includes('Seeded tool'));
-  ok('seed: OSINT filters restored', await p.evaluate(() => document.getElementById('o-fPassive').checked && !!document.querySelector('#o-lanes .chip[data-lane="domain"][aria-pressed="true"]')));
+  ok('seed: OSINT filters restored', await p.evaluate(() => document.getElementById('o-fPassive').checked && document.getElementById('o-lane').value === 'domain'));
   await p.fill('#o-cTitle', 'Edited title'); await p.dispatchEvent('#o-cTitle', 'input'); await p.waitForTimeout(200);
   ok('seed: edit written to ofk-case', await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-case')).title === 'Edited title'));
   await p.click('#tab-kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
@@ -80,6 +80,75 @@ for (const [from, want] of [['/osint/', '#osint'], ['/kev/', '#kev'], ['/kev/#rw
   const { ctx, p } = await page({ width: 1280, height: 800 }, { blockGithub: true });
   await p.goto(base + '/toolkit/#kev'); await p.waitForSelector('#k-list li', { timeout: 20000 });
   ok('KEV snapshot fallback', /snap/i.test(await p.textContent('#k-srcpill')), await p.textContent('#k-srcpill'));
+  ok('KEV snapshot explains the missing newer entries', await p.locator('#k-status').isVisible() && /newer entries may be missing/i.test(await p.textContent('#k-status')));
+  await ctx.close();
+}
+
+// Layout uses a catalog with four due rows even when the upstream feed has a quiet week.
+const layoutCatalog = await (await fetch(base + '/toolkit/data/kev-snapshot.json')).json();
+layoutCatalog.dateReleased = new Date().toISOString();
+const due = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+layoutCatalog.vulnerabilities = layoutCatalog.vulnerabilities.map((v, i) => ({
+  ...v,
+  dueDate: i < 4 ? due : '2021-01-01',
+  dateAdded: i < 4 ? layoutCatalog.dateReleased.slice(0, 10) : v.dateAdded,
+}));
+for (const [label, width, height, touch] of [['laptop', 1366, 768, false], ['phone', 390, 844, true], ['small phone', 320, 844, true]]) {
+  const { ctx, p } = await page({ width, height }, { touch });
+  let refreshFails = false;
+  await ctx.route(/raw\.githubusercontent\.com/, r => refreshFails ? r.abort() : r.fulfill({ json: layoutCatalog }));
+  if (label === 'laptop') await p.clock.install();
+  await p.goto(base + '/toolkit/');
+  await p.waitForSelector('#o-list .row');
+  await p.evaluate(() => document.fonts.ready);
+  const search = await p.locator('#o-q').boundingBox();
+  const firstTool = await p.locator('#o-list .row').first().boundingBox();
+  const osintBottom = touch ? (await p.locator('#o-caseBar').boundingBox()).y : height;
+  ok(`${label}: OSINT search and first result are on the first screen`, search.y < 220 && search.y + search.height <= height && firstTool.y + firstTool.height <= osintBottom, `search y=${search.y}; first row ends at y=${firstTool.y + firstTool.height}`);
+  if (touch) {
+    ok(`${label}: OSINT fits with 44px controls`, await p.evaluate(() => document.documentElement.scrollWidth === innerWidth &&
+      ['#tab-osint', '#o-q', '#o-lane', '#o-fPassive', '#o-activeNote', '#o-fSrc', '#o-caseBar'].every(sel => {
+        const el = document.querySelector(sel);
+        return (el.matches('#o-fPassive') ? el.labels[0] : el).getBoundingClientRect().height >= 44;
+      })));
+  }
+  if (label === 'phone') {
+    const categories = await p.locator('#o-lane option').allTextContents();
+    await p.selectOption('#o-lane', 'domain');
+    ok('OSINT categories retain counts and apply the selected filter', categories.length === 14 && categories.slice(1).every(n => /\(\d[\d,]*\)$/.test(n)) &&
+      await p.evaluate(() => JSON.parse(localStorage.getItem('ofk-filters')).lane === 'domain' && document.getElementById('o-count').textContent.includes('Domain, IP & infra')));
+    await p.locator('#o-activeNote').focus();
+    await p.keyboard.press('Enter');
+    ok('OSINT authorization details open from the keyboard', await p.locator('.active-filter details').getAttribute('open') !== null &&
+      await p.locator('.active-filter p').isVisible() && /untagged tools can still send traffic/i.test(await p.textContent('.active-filter p')));
+    await p.locator('.coverage summary').click();
+    ok('OSINT coverage retains the directory statistics', /default link filter.+in both lists.+tagged ACTIVE/.test(await p.textContent('#o-stats')));
+    await p.evaluate(() => scrollTo(0, 0));
+  }
+  await p.locator('#tab-kev').click();
+  await p.waitForSelector('#k-list .row');
+  await p.evaluate(() => document.fonts.ready);
+  const firstCve = await p.locator('#k-list .row').first().boundingBox();
+  const visibleCves = await p.locator('#k-list .row').evaluateAll(rows => rows.filter(row => row.getBoundingClientRect().bottom <= innerHeight).length);
+  ok(`${label}: first screen shows ${touch ? 'a full vulnerability' : 'at least three full vulnerabilities'}`,
+    visibleCves >= (touch ? 1 : 3), `first row y=${firstCve.y}; ${visibleCves} full rows`);
+  if (touch) {
+    ok(`${label}: KEV fits with 44px controls`, await p.evaluate(() => document.documentElement.scrollWidth === innerWidth &&
+      ['#tab-kev', '#k-q', '#k-vendor', '#k-views [aria-pressed="true"]', '.truth summary'].every(sel => document.querySelector(sel).getBoundingClientRect().height >= 44)));
+  }
+  if (label === 'laptop') {
+    const count = layoutCatalog.vulnerabilities.length.toLocaleString();
+    await p.click('#k-views [data-view="all"]');
+    ok('KEV full-catalog count appears once', (await p.locator('body').innerText()).split(count).length === 2);
+    await p.locator('.truth summary').click();
+    ok('KEV release details are reachable', await p.locator('#k-release').isVisible() && /released/i.test(await p.textContent('#k-release')));
+    const first = await p.locator('#k-list .open').first().getAttribute('data-cve');
+    refreshFails = true;
+    await p.clock.fastForward(300000);
+    await p.getByText('Refresh failed', { exact: true }).waitFor();
+    ok('KEV refresh failure retains the earlier catalog and shows a warning', await p.locator('#k-list .open').first().getAttribute('data-cve') === first &&
+      /last successful download/i.test(await p.textContent('#k-status')) && await p.textContent('#kevCount') === count + ' records');
+  }
   await ctx.close();
 }
 

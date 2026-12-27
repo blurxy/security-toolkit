@@ -31,14 +31,19 @@ window.mountOsint = async () => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const live = d => d.st !== "dead" && d.st !== "down?";
 
-  // stats
-  const both = DATA.filter(d => d.src.length === 2).length, ok = DATA.filter(live).length;
-  $('stats').innerHTML = `<span><b>${DATA.length.toLocaleString()}</b> tools</span><span><b>${ok.toLocaleString()}</b> answered the link check</span><span><b>${both}</b> in both lists</span><span><b>${DATA.filter(d => d.act).length}</b> tagged ACTIVE</span>`;
-
-  // lane chips
-  const laneCounts = Object.fromEntries(LANES.map(([k]) => [k, DATA.filter(d => d.l.includes(k) && live(d)).length]));
-  $('lanes').innerHTML = `<button class="chip" data-lane="" aria-pressed="false">Anything</button>` + LANES.map(([k, n]) => `<button class="chip" data-lane="${k}" aria-pressed="false">${esc(n)} <span class="ct">${laneCounts[k]}</span></button>`).join("");
-  $('lanes').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; state.lane = b.dataset.lane; shown = 150; save(); render(); });
+  // Category counts use the same fixed baseline as the default link filter.
+  const defaultCount = DATA.filter(live).length;
+  const both = DATA.filter(d => d.src.length === 2).length;
+  const active = DATA.filter(d => d.act).length;
+  const lane = $('lane');
+  for (const [key, name] of LANES) {
+    const count = DATA.filter(d => d.l.includes(key) && live(d)).length;
+    lane.add(new Option(name + ' (' + count.toLocaleString() + ')', key));
+  }
+  lane.value = state.lane;
+  if (lane.selectedIndex === -1) lane.value = '';
+  state.lane = lane.value;
+  lane.addEventListener('change', () => { state.lane = lane.value; shown = 150; save(); render(); });
 
   // filters
   const bind = (id, key) => { const el = $(id); el.checked = !!state[key]; el.addEventListener('change', () => { state[key] = el.checked; shown = 150; save(); render(); }); };
@@ -77,16 +82,18 @@ window.mountOsint = async () => {
   }
 
   function render() {
-    document.querySelectorAll('#o-lanes .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lane === state.lane)));
     const list = filtered();
     const q = $('q').value.trim();
     $('count').textContent = `${list.length.toLocaleString()} ${list.length === 1 ? "tool" : "tools"}${state.lane ? " for " + LANE_NAME[state.lane] : ""}${q ? ` matching “${q}”` : ""}`;
+    const isDefaultList = !q && !state.lane && !state.passive && !state.noAcct && !state.noInstall && state.live && !state.src;
+    $('stats').innerHTML = (isDefaultList ? '' : `<span><b>${defaultCount.toLocaleString()}</b> included by the default link filter</span>`)
+      + `<span><b>${both.toLocaleString()}</b> in both lists</span><span><b>${active.toLocaleString()}</b> tagged ACTIVE</span>`;
     $('list').innerHTML = list.length ? list.slice(0, shown).map(row).join("") : `<li class="empty">No tools match. <button class="btn ghost" id="o-resetAll">Clear search and filters</button></li>`;
     $('more').hidden = list.length <= shown;
     $('more').textContent = `Show ${Math.min(300, list.length - shown)} more of ${list.length - shown}`;
   }
   $('list').addEventListener('click', e => { if (e.target.closest('#o-resetAll')) { $('q').value = ""; state = { lane: "", passive: false, noAcct: false, noInstall: false, live: true, src: "" };
-      ['fPassive', 'fNoAcct', 'fNoInstall'].forEach(id => $(id).checked = false); $('fLive').checked = true; $('fSrc').value = ""; shown = 150; save(); render(); $('q').focus(); return; }
+      ['fPassive', 'fNoAcct', 'fNoInstall'].forEach(id => $(id).checked = false); $('fLive').checked = true; $('fSrc').value = lane.value = ""; shown = 150; save(); render(); $('q').focus(); return; }
     const b = e.target.closest('.add'); if (!b) return; const i = +b.dataset.i; toggleStep(i); document.querySelector(`#o-list .add[data-i="${i}"]`)?.focus(); });
 
   // case notebook
