@@ -25,34 +25,30 @@
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display)}
 .tk-bar{position:sticky;top:0;z-index:30}
-.tk-head,.tk-tabs{box-sizing:border-box}
+.tk-tabs,.tk-tab{box-sizing:border-box}
 .tk-bar .blurxy-page-frame{--blurxy-page-width:var(--col);display:flex;align-items:center;gap:12px}
 .tk-bar .blurxy-project-notes{margin-left:auto}
-.tk-head{max-width:var(--col);margin:0 auto;padding:22px 16px 0}
-.tk-head h1{font:800 clamp(30px,4.6vw,48px)/1 var(--display);font-stretch:125%;letter-spacing:-.01em;margin:0}
-.tk-head p{margin:10px 0 0;color:var(--muted);font-size:16px;line-height:1.45;max-width:62ch}
-.tk-tabs{max-width:var(--col);margin:18px auto 0;padding:0 16px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
-.tk-tab{display:flex;align-items:baseline;gap:10px;min-height:48px;padding:12px 16px 10px;color:var(--muted);text-decoration:none;
+#tk-title{margin:0;color:var(--ink);font:800 clamp(15px,2vw,19px)/1.2 var(--display);font-stretch:112%}
+.tk-tabs{max-width:var(--col);margin:0 auto;padding:0 16px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+.tk-tab{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 14px;color:var(--muted);text-decoration:none;
   font:700 15px/1.2 var(--display);border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;margin-bottom:-1px}
 .tk-tab small{font:500 11px/1.2 var(--mono);letter-spacing:.04em;color:var(--muted)}
 .tk-tab:hover{color:var(--ink)}
 .tk-tab[aria-current="page"]{color:var(--ink);background:var(--panel);border-color:var(--line);box-shadow:inset 0 -3px 0 var(--amber)}
 .tk-tab[aria-current="page"] small{color:var(--ink)}
 .tk-tab:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-.tk-tab small .live{color:var(--pass)} .tk-tab small .snap{color:var(--amber)}
-#o-root .tk-coverage{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:0;border:0}
-#o-root .tk-coverage .stats{margin:0}
-#k-root .khead-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
-#k-root .kacts{display:flex;align-items:center;gap:10px}
-#k-root .kh{margin:4px 0 0}
 body.kiosk .tk-chrome{display:none}
 #o-root[hidden],#k-root[hidden]{display:none!important}
 .tk-fail{list-style:none;padding:18px 16px;border:1px solid var(--line);color:var(--ink)}
-.tk-retry{margin-left:8px;min-height:44px;padding:0 14px;background:var(--raised);color:var(--ink);border:1px solid var(--amber);border-radius:3px;font:600 13px var(--mono);cursor:pointer}   /* the tools set display:grid on their roots */
+.tk-retry{margin-left:8px;min-height:44px;padding:0 14px;background:var(--raised);color:var(--ink);border:1px solid var(--amber);border-radius:3px;font:600 13px var(--mono);cursor:pointer}
 @media (max-width:620px){
-  .tk-head{padding-top:16px}
+  .tk-bar .blurxy-page-frame{flex-wrap:nowrap;gap:8px}
+  .tk-bar .blurxy-project-notes{flex:none}
   .tk-tabs{gap:4px}
-  .tk-tab{flex:1;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px 9px}
+  .tk-tab{flex:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:5px 9px}
+}
+@media (pointer:coarse){
+  .tk-bar .blurxy-wordmark,.tk-bar .blurxy-project-notes{display:inline-flex;align-items:center;min-height:44px}
 }
 </style>
 </head>
@@ -61,37 +57,32 @@ body.kiosk .tk-chrome{display:none}
   <nav class="blurxy-page-frame" aria-label="Portfolio">
     <div class="blurxy-trail">
       <a class="blurxy-wordmark" href="/" aria-label="blurxy home">blurxy</a>
-      <span class="blurxy-location" aria-current="page">Toolkit</span>
+      <h1 id="tk-title" class="blurxy-location">Security Toolkit</h1>
     </div>
     <a class="blurxy-project-notes" href="/#toolkit">Project notes</a>
   </nav>
 </header>
-<div class="tk-head tk-chrome">
-  <h1>Security Toolkit</h1>
-  <p>Find OSINT tools, track exploited vulnerabilities, and document a case.</p>
-</div>
 <nav class="tk-tabs tk-chrome" aria-label="Tools">
   <a class="tk-tab" id="tab-osint" href="#osint">OSINT Field Kit <small>2,141 tools</small></a>
   <a class="tk-tab" id="tab-kev" href="#kev">KEV Watch <small id="kevCount">CISA catalog</small></a>
 </nav>
 
 <main class="wrap booting" id="o-root" hidden>
-
-
-  <header class="top tk-coverage"><span class="label">Directory coverage</span><div class="stats" id="o-stats"><span><b>2,141</b> tools</span><span><b>1,813</b> answered the link check</span><span><b>115</b> in both lists</span><span><b>17</b> tagged ACTIVE</span></div></header>
-
-  <div class="rule"><strong>Passive first</strong><span>Tools marked <span class="tag act">ACTIVE</span> send traffic to the target itself. PTES: confirm scope and written authorization before you move from passive OSINT to active footprinting. The tag comes from a keyword check, so an untagged tool isn't guaranteed passive: check what a tool does before you point it at a target.</span></div>
-
   <div class="grid">
     <section style="display:grid;gap:12px;min-width:0">
       <div class="controls">
-        <div class="search"><input id="o-q" type="search" placeholder="Search tools, sites or categories (e.g. reverse image, whois, telegram)" aria-label="Search tools" autocomplete="off"></div>
-        <div style="display:grid;gap:6px">
-          <span class="label">What do you have?</span>
-          <div class="lanes" id="o-lanes"></div>
+        <div class="lookup">
+          <div class="search"><input id="o-q" type="search" placeholder="Search tools, sites or categories" aria-label="Search tools" autocomplete="off"></div>
+          <select id="o-lane" aria-label="Tool category"><option value="">Any category</option></select>
+        </div>
+        <div class="active-filter">
+          <label for="o-fPassive"><input type="checkbox" id="o-fPassive" aria-describedby="o-activeNote"> Hide tools tagged ACTIVE</label>
+          <details>
+            <summary id="o-activeNote"><strong>ACTIVE sends traffic to the target.</strong> Confirm scope and written authorization first.</summary>
+            <p>Start with passive OSINT, as PTES recommends. The ACTIVE tag comes from a keyword check. Untagged tools can still send traffic to the target, so check what a tool does before pointing it at a target.</p>
+          </details>
         </div>
         <div class="toggles">
-          <label><input type="checkbox" id="o-fPassive"> Hide tools tagged ACTIVE</label>
           <label title="Only OSINT Framework entries carry this marker"><input type="checkbox" id="o-fNoAcct"> Hide tools marked Account</label>
           <label title="Only OSINT Framework entries carry this marker"><input type="checkbox" id="o-fNoInstall"> Hide tools marked Install</label>
           <label><input type="checkbox" id="o-fLive" checked> Hide links that failed the check</label>
@@ -99,7 +90,14 @@ body.kiosk .tk-chrome{display:none}
         </div>
       </div>
       <div class="results">
-        <div class="res-head"><span id="o-count"></span><span><span style="color:var(--ok)">●</span> reachable · <span style="color:var(--warn)">●</span> blocked bots or slow · <span style="color:var(--bad)">●</span> failed</span></div>
+        <div class="res-head">
+          <span id="o-count"></span>
+          <span class="link-legend"><span><i class="dot" aria-hidden="true"></i> Reachable</span><span><i class="dot s-slow" aria-hidden="true"></i> Blocked bots or slow</span><span><i class="dot s-dead" aria-hidden="true"></i> Failed</span></span>
+          <details class="coverage">
+            <summary>Directory coverage</summary>
+            <div class="stats" id="o-stats"></div>
+          </details>
+        </div>
         <ul class="list" id="o-list"></ul>
         <button class="more" id="o-more" hidden>Show more</button>
       </div>
@@ -137,30 +135,31 @@ body.kiosk .tk-chrome{display:none}
 
 <main id="k-root" hidden>
 
-  <div class="head"><div class="khead-row"><div>
-    <div class="kicker">CISA Known Exploited Vulnerabilities</div>
-    <h2 class="kh">What attackers are exploiting right now</h2></div><div class="kacts"><span class="pill" id="k-srcpill">loading</span><button class="tbtn" id="k-kiosk" aria-pressed="false">Wall display</button></div></div>
-  </div>
-  <div class="truth">
-    <div class="lines">
-      <p class="m"><b>Measured</b>CISA (the US cyber agency) has evidence attackers are actually using each entry, and sets a deadline to fix it.</p>
-      <p class="c"><b>Not established</b>Whether you run it. Fix-by dates are a US federal-agency requirement (see BOD 26-04), not a deadline for anyone else.</p>
+  <div class="catalog-head">
+    <div class="catalog-bar">
+      <h2 class="kicker">CISA Known Exploited Vulnerabilities</h2>
+      <span class="pill" id="k-srcpill" role="status">Loading</span>
+      <button class="tbtn" id="k-kiosk" aria-pressed="false">Wall display</button>
     </div>
-    <details><summary>About this catalog: what it can and cannot tell you</summary>
-      <div class="more-c">
-        <ul>
-          <li>CISA has evidence each entry was actively exploited, and lists the action to take.</li>
-          <li>Whether it is known to be used in ransomware campaigns, and whether BOD 26-04 requires forensic triage.</li>
-          <li>EPSS (FIRST): a model's probability that the CVE is exploited in the next 30 days.</li>
-        </ul>
-        <ul>
-          <li>Whether <b>you</b> run an affected version. The catalog names products, not your inventory.</li>
-          <li>Federal remediation deadlines come from BOD 26-04 (June 2026), which replaced BOD 22-01 and ties timelines to exposure and impact. For everyone else, catalog fix-by dates are a priority signal, not a deadline.</li>
-          <li>Ransomware "Unknown" means not known, which is not the same as never. EPSS is a forecast, not observed exploitation.</li>
-        </ul>
+    <h2 class="kh" id="k-wallTitle" hidden>What attackers are exploiting right now</h2>
+    <details class="truth"><summary>About this catalog</summary>
+      <div class="about-copy" id="k-aboutCopy">
+        <p id="k-release"></p>
+        <div class="more-c">
+          <ul>
+            <li>CISA has evidence each entry was actively exploited and lists the action to take.</li>
+            <li>CISA flags known ransomware use and whether BOD 26-04 requires forensic triage. “Unknown” means CISA has no confirmed ransomware use on record.</li>
+            <li>FIRST's EPSS estimates the probability of exploitation in the next 30 days.</li>
+          </ul>
+          <ul>
+            <li>Check whether you run an affected version against your own inventory.</li>
+            <li>BOD 26-04 (June 2026) replaced BOD 22-01. It ties federal remediation timelines to exposure and impact. Others can use the dates to prioritize fixes.</li>
+          </ul>
+        </div>
       </div>
     </details>
   </div>
+  <div class="status" id="k-status" role="status" hidden></div>
   <div class="controls" id="k-controls">
     <div class="search">
       <label class="sr" for="k-q">Search</label>
@@ -170,10 +169,10 @@ body.kiosk .tk-chrome{display:none}
     </div>
     <div class="viewrow"><div class="chips" id="k-views" role="group" aria-label="View"></div><div id="k-viewActs"></div></div>
   </div>
-  <div class="status" id="k-status" role="status">Loading the catalog…</div>
   <div class="listhead" id="k-listhead">
     <span id="k-count" aria-live="polite"></span>
-    <span class="legend"><span><span class="tag rw">ransomware</span></span><span><span class="tag ft">forensic triage</span></span><span>amber edge: due within 14 days</span><span>dashed red edge: past due</span></span>
+    <span class="due-scope">Fix-by dates bind US federal civilian agencies only.</span>
+    <span class="legend"><span><i class="due-edge" aria-hidden="true"></i> Due within 14 days</span><span><i class="over-edge" aria-hidden="true"></i> Past due</span></span>
   </div>
   <div>
     <ul class="list" id="k-list" aria-label="Exploited vulnerabilities"></ul>
@@ -181,7 +180,7 @@ body.kiosk .tk-chrome{display:none}
   </div>
   <footer>
     <span>Data: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer" target="_blank">CISA KEV catalog</a> via CISA's <a href="https://github.com/cisagov/kev-data" rel="noopener noreferrer" target="_blank">cisagov/kev-data</a> mirror (refreshed on load), with a bundled snapshot if the mirror is unreachable. Exploit probabilities: <a href="https://www.first.org/epss/" rel="noopener noreferrer" target="_blank">EPSS by FIRST</a>.</span>
-    <span>Follows are stored in this browser only, and this page sets no cookies and runs no analytics. To load, it contacts GitHub (the catalog), Google Fonts (typefaces) and FIRST (EPSS scores for the CVEs on screen, so FIRST can see which CVEs you view). Part of <a href="/">blurxy</a>. Independent project, not affiliated with CISA or FIRST.</span>
+    <span>Follows are stored in this browser only, and this page sets no cookies and runs no analytics. To load, it contacts GitHub (the catalog) and FIRST (EPSS scores for the CVEs on screen, so FIRST can see which CVEs you view). Part of <a href="/">blurxy</a>. Independent project, not affiliated with CISA or FIRST.</span>
   </footer>
 
 <dialog id="k-dlg" aria-labelledby="k-dTitle"><div class="dlg" id="k-dlgBody"></div></dialog>
